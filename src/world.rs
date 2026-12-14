@@ -189,6 +189,8 @@ pub const MINI_SALAMANDER: u8 = 16;
 pub const MINI_FORGE: u8 = 17;
 pub const MINI_PHOENIX: u8 = 18;
 pub const MINI_DOPPEL: u8 = 19;
+/// The Frost Wyrm of the Frostmarch (game/frost.rs).
+pub const MINI_WYRM: u8 = 20;
 /// Encounters with a home screen, and the region (theme) each prefers.
 pub const FIXED_ENCOUNTERS: [(u8, usize); 13] = [
     (MINI_MIMIC, 1),
@@ -507,11 +509,118 @@ pub fn gen_world(themes: &[Theme]) -> (Vec<Room>, usize, usize) {
     assign_caves(&mut rooms, start, shop);
     assign_encounters(&mut rooms, start, shop);
     assign_zones(&mut rooms, start, shop);
+    add_frostmarch(&mut rooms);
     for r in rooms.iter_mut() {
         build_room(r, themes);
     }
     (rooms, start, shop)
 }
+
+// ---------------------------------------------------------------- the Frostmarch
+/// Tileset index of the Frostmarch overworld (sprites::build_themes).
+pub const THEME_FROST: usize = 12;
+/// Tileset index of the Rimewater Cavern (the Frostmarch's side dungeon).
+pub const THEME_RIME: usize = 13;
+/// The Frostmarch lies east of the 8x8 world, in grid columns FROST_X..FROST_X+2.
+pub const FROST_X: usize = WW;
+/// The map cell of the main world whose east side leads into the Frostmarch.
+pub const FROST_GATE_CELL: (usize, usize) = (WW - 1, 1);
+/// The Rimewater Cavern's entrance uses the cave slot after the eight caves.
+pub const FROST_CAVE: usize = CAVES + 1;
+
+/// The Frostmarch: a hand-placed frozen region of six areas (one 2x2 snowfield and five
+/// single screens) appended after the generated world, so every generated area keeps its
+/// index and layout. It hangs off the east side of the main-world area at
+/// FROST_GATE_CELL and shares that area's progression zone.
+///
+/// ```text
+///   x=8          x=9  x=10
+///   FROZEN LAKE  SNOWFIELD (2x2)     y=0
+///   THE PASS  <- (entry from the west)  y=1
+///   PINE HOLLOW  WYRM   ICE SHRINE   y=2
+///   (cavern)     HOLLOW
+/// ```
+pub fn add_frostmarch(rooms: &mut Vec<Room>) {
+    let (gx, gy) = FROST_GATE_CELL;
+    let Some(gate) = rooms.iter().position(|r| r.x <= gx && gx < r.x + r.cw && r.y <= gy && gy < r.y + r.ch && r.x < WW) else {
+        return;
+    };
+    let base = rooms.len();
+    let mut rng = Mul(WORLD_SEED ^ 0xf205);
+    let spec: [(usize, usize, usize); 6] = [(FROST_X, 0, 1), (FROST_X, 1, 1), (FROST_X + 1, 0, 2), (FROST_X, 2, 1), (FROST_X + 1, 2, 1), (FROST_X + 2, 2, 1)];
+    for (k, &(x, y, s)) in spec.iter().enumerate() {
+        let seed = (rng.f() * 1e9) as u32;
+        let mut r = Room::sized(base + k, x, y, seed, s, s);
+        r.theme = THEME_FROST;
+        r.zone = rooms[gate].zone;
+        rooms.push(r);
+    }
+    let (lake, pass, field, hollow, wyrm, shrine) = (base, base + 1, base + 2, base + 3, base + 4, base + 5);
+    // (a, b, (side of a, segment on a, segment on b))
+    let gseg = gy - rooms[gate].y;
+    link(rooms, gate, pass, (2, gseg, 0));
+    link(rooms, pass, lake, (0, 0, 0));
+    link(rooms, lake, field, (2, 0, 0));
+    link(rooms, pass, field, (2, 0, 1));
+    link(rooms, pass, hollow, (1, 0, 0));
+    link(rooms, field, wyrm, (1, 0, 0));
+    link(rooms, field, shrine, (1, 1, 0));
+    let d0 = rooms[gate].dist;
+    for (i, d) in [(pass, 1), (lake, 2), (field, 2), (hollow, 2), (wyrm, 3), (shrine, 3)] {
+        rooms[i].dist = d0 + d;
+    }
+    rooms[hollow].cave = FROST_CAVE;
+    rooms[hollow].cave_door = (8, 6);
+    rooms[wyrm].mini = MINI_WYRM;
+    rooms[shrine].cache = true;
+    rooms[shrine].shrine = Some(1);
+}
+
+/// True for areas of the Frostmarch (drawn on their own page of the world map).
+pub fn in_frostmarch(r: &Room) -> bool {
+    r.x >= FROST_X
+}
+
+/// Frostmarch set pieces: the frozen lake's island chest and pines along the pass.
+fn frost_features(r: &mut Room) {
+    if r.theme != THEME_FROST {
+        return;
+    }
+    let (cols, rows) = (r.cols(), r.rows());
+    // The frozen lake: open water around an island; freeze a path with ice magic.
+    if r.x == FROST_X && r.y == 0 {
+        for y in 3..=9 {
+            for x in 3..=12 {
+                let edge = (y == 3 || y == 9) && (x == 3 || x == 12);
+                if !edge {
+                    r.tiles[y][x] = T_WATER;
+                }
+            }
+        }
+        // Ice already crusts the shore on the south side (the way in from the pass).
+        for x in 6..=9 {
+            r.tiles[9][x] = T_ICE;
+        }
+        for y in 5..=7 {
+            for x in 6..=9 {
+                r.tiles[y][x] = T_FLOOR;
+            }
+        }
+        r.chest = Some(((7 * TS + 16) as f32, (HUD + 6 * TS + 8) as f32, CH_GEM, 0));
+    }
+    // Snow-laden pines dotted along the walls of every Frostmarch screen.
+    let mut rng = Mul(r.seed ^ 0x51ce);
+    for _ in 0..(cols * rows / 40) {
+        let x = 2 + (rng.f() * (cols - 4) as f64) as usize;
+        let y = 2 + (rng.f() * (rows - 4) as f64) as usize;
+        let near_edge = x <= 2 || y <= 2 || x >= cols - 3 || y >= rows - 3;
+        let door_lane = (x % RC >= 5 && x % RC <= 10) || (y % RR >= 4 && y % RR <= 8);
+        if near_edge && !door_lane && r.tiles[y][x] == T_FLOOR && r.mini == 0 && r.cave == 0 {
+            r.tiles[y][x] = T_WALL;
+        }
+    }
+}
+
 
 /// Relic progression on the overworld. Lair i (1-5) holds relic i. An area is in zone z
 /// when it lies farther from the monolith than lairs 1..z, and walking from a lower zone
@@ -857,6 +966,7 @@ fn build_room(r: &mut Room, themes: &[Theme]) {
         }
     }
     place_encounter_features(r);
+    frost_features(r);
     for (side, seg, relic) in r.relic_gates.clone() {
         place_relic_gate(r, side, seg, relic);
     }
@@ -1344,12 +1454,12 @@ mod tests {
             MINI_MIMIC => "Mimic Chest", MINI_RACCOON => "Bandit Raccoon", MINI_FAIRY => "Fairy King ring", MINI_BEAR => "Honey Bear",
             MINI_KNIGHT => "Headless Knight", MINI_BANSHEE => "Banshee", MINI_WITCH => "Bog Witch", MINI_TOAD => "Giant Toad",
             MINI_WISP => "Will-o-wisp", MINI_SALAMANDER => "Salamander Queen", MINI_FORGE => "Lava Golem Forge", MINI_PHOENIX => "Phoenix",
-            MINI_DOPPEL => "Doppelganger", _ => "",
+            MINI_DOPPEL => "Doppelganger", MINI_WYRM => "Frost Wyrm", _ => "",
         };
         let relic = ["THORNS (Vine Whip)", "HIDDEN PIT PATH (Spirit Lantern)", "BOULDER (Titan Gloves)", "LAVA (Ember Boots)", "CHASM (Feather Cloak)"];
         let side = ["N", "S", "E", "W"];
         // Map: which area owns each cell.
-        let mut grid = vec![vec![usize::MAX; WW]; WH];
+        let mut grid = vec![vec![usize::MAX; WW + 3]; WH];
         for r in &rooms {
             for y in r.y..r.y + r.ch {
                 for x in r.x..r.x + r.cw {
@@ -1359,14 +1469,14 @@ mod tests {
         }
         println!("MAP (area numbers; row 0 = north)");
         for row in &grid {
-            println!("{}", row.iter().map(|i| format!("{i:>4}")).collect::<String>());
+            println!("{}", row.iter().map(|&i| if i == usize::MAX { "   .".to_string() } else { format!("{i:>4}") }).collect::<String>());
         }
         for r in &rooms {
             let mut tags = vec![];
             if r.i == start { tags.push("MONOLITH START".to_string()); }
             if r.i == shop { tags.push("VILLAGE".to_string()); }
             if r.gate > 0 { tags.push(format!("LAIR {}", r.gate)); }
-            if r.cave > 0 { tags.push(format!("CAVE {}", r.cave)); }
+            if r.cave == FROST_CAVE { tags.push("RIMEWATER CAVERN (side dungeon)".to_string()); } else if r.cave > 0 { tags.push(format!("CAVE {}", r.cave)); }
             if r.mini > 0 { tags.push(mini(r.mini).to_string()); }
             if r.tank { tags.push("heart/tank dead end".to_string()); }
             if r.cache { tags.push("treasure dead end".to_string()); }
@@ -1377,7 +1487,7 @@ mod tests {
                 let g = r.relic_gates.iter().find(|g| g.0 == l.d && g.1 == l.seg).map(|g| format!(" [needs {}]", relic[g.2.min(4)])).unwrap_or_default();
                 format!("{}->{}{}", side[l.d], l.to, g)
             }).collect();
-            println!("AREA {:>2} at ({},{}) {}x{} {} dist {} zone {} | {} | {}", r.i, r.x, r.y, r.cw, r.ch, region[r.theme.min(3)], r.dist, r.zone, tags.join(", "), links.join("  "));
+            println!("AREA {:>2} at ({},{}) {}x{} {} dist {} zone {} | {} | {}", r.i, r.x, r.y, r.cw, r.ch, if r.theme == THEME_FROST { "FROSTMARCH" } else { region[r.theme.min(3)] }, r.dist, r.zone, tags.join(", "), links.join("  "));
         }
     }
 
@@ -1386,7 +1496,7 @@ mod tests {
         let (rooms, start, shop) = gen_world(&build_themes());
         // Every cell belongs to exactly one area.
         let mut cover = vec![0; WW * WH];
-        for r in &rooms {
+        for r in rooms.iter().filter(|r| !in_frostmarch(r)) {
             for y in r.y..r.y + r.ch {
                 for x in r.x..r.x + r.cw {
                     cover[y * WW + x] += 1;
@@ -1425,7 +1535,7 @@ mod tests {
         assert!(rooms.iter().any(|r| !r.relic_gates.is_empty()), "the world has relic gates");
         let homes: Vec<(u8, usize, bool)> = FIXED_ENCOUNTERS.iter().filter_map(|&(id, _)| rooms.iter().find(|r| r.mini == id).map(|r| (id, r.theme, r.big()))).collect();
         println!("encounter homes: {} of {}: {:?}", homes.len(), FIXED_ENCOUNTERS.len(), homes);
-        let caves: Vec<&Room> = rooms.iter().filter(|r| r.cave > 0).collect();
+        let caves: Vec<&Room> = rooms.iter().filter(|r| r.cave > 0 && r.cave <= CAVES).collect();
         assert_eq!(caves.len(), CAVES, "every cave has a screen");
         assert!(caves.iter().all(|r| r.gate == 0 && r.mini == 0 && r.special == SP_NONE && r.dist >= 2), "caves are on screens of their own");
         for r in &caves {
@@ -1450,6 +1560,35 @@ mod tests {
         }
         let big = rooms.iter().filter(|r| r.big()).count();
         println!("areas: {} ({} big), start {} at {:?} links {:?}, shop {} at {:?}", rooms.len(), big, start, (rooms[start].x, rooms[start].y), rooms[start].links, shop, (rooms[shop].x, rooms[shop].y));
+    }
+
+    #[test]
+    fn frostmarch_hangs_off_the_east_edge() {
+        let (rooms, start, _) = gen_world(&build_themes());
+        let frost: Vec<&Room> = rooms.iter().filter(|r| in_frostmarch(r)).collect();
+        assert_eq!(frost.len(), 6, "six Frostmarch areas");
+        assert!(frost.iter().all(|r| r.theme == THEME_FROST && r.dist > 0), "all frozen and reachable");
+        assert_eq!(frost.iter().filter(|r| r.big()).count(), 1, "one snowfield wilderness");
+        assert_eq!(frost.iter().filter(|r| r.mini == MINI_WYRM).count(), 1, "the wyrm has a home");
+        assert_eq!(frost.iter().filter(|r| r.cave == FROST_CAVE).count(), 1, "the cavern has a mouth");
+        let gate = rooms.iter().find(|r| !in_frostmarch(r) && r.links.iter().any(|l| in_frostmarch(&rooms[l.to]))).expect("a way in");
+        assert_eq!((gate.x + gate.cw - 1, gate.y), (FROST_GATE_CELL.0, gate.y), "entered from the east edge");
+        assert!(frost.iter().all(|r| r.zone == gate.zone), "same progression zone as its gateway");
+        // The main world's areas keep their indices (saves store visited areas by index).
+        assert!(frost.iter().all(|r| r.i > start && r.i >= rooms.len() - 6));
+        // Cells inside the 3x3 block are covered once each.
+        let mut cover = [[0; 3]; 3];
+        for r in &frost {
+            for y in r.y..r.y + r.ch {
+                for x in r.x..r.x + r.cw {
+                    cover[y][x - FROST_X] += 1;
+                }
+            }
+        }
+        assert!(cover.iter().flatten().all(|&n| n == 1));
+        let hollow = frost.iter().find(|r| r.cave == FROST_CAVE).unwrap();
+        let (c, y) = (hollow.cave_door.0 as usize, hollow.cave_door.1 as usize);
+        assert!(hollow.tiles[y][c] == T_FLOOR && hollow.tiles[y - 1][c] == T_DECOR, "the cavern mouth is open");
     }
 
     #[test]

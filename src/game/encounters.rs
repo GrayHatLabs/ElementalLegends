@@ -151,6 +151,7 @@ impl Game {
             MINI_PHOENIX if !self.done(MINI_PHOENIX) => {
                 self.push_mini(EK::Phoenix, MINI_PHOENIX, cx, cy - 30.0);
             }
+            MINI_WYRM => self.enter_wyrm_room(),
             MINI_DOPPEL if !self.done(MINI_DOPPEL) => {
                 let mut d = self.make_mini(EK::Doppel, MINI_DOPPEL, cx, cy - 30.0);
                 d.el = self.el();

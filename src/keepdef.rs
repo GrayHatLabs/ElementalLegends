@@ -6,6 +6,9 @@ use crate::levels::{loot, tile, EnemyDef, Loot, Mob};
 use crate::world::*;
 use serde_json::Value;
 
+/// Number of the Frostmarch's side dungeon (levels/side_15.json; game/frost.rs FROST_N).
+pub const SIDE_DUNGEON: usize = 15;
+
 /// The five relics, one per lair (the Dark Tower needs them all).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Relic {
@@ -141,6 +144,10 @@ fn mob(s: &str) -> Option<Mob> {
         "golem" => Mob::Golem,
         "zombie" => Mob::Zombie,
         "generator" => Mob::Generator,
+        "wolf" => Mob::Wolf,
+        "yeti" => Mob::Yeti,
+        "wraith" => Mob::Wraith,
+        "beetle" => Mob::Beetle,
         _ => return None,
     })
 }
@@ -164,12 +171,13 @@ pub fn parse_keep(v: &Value) -> Result<(Keep, Vec<String>), String> {
         return Err("format 2 is for lairs (\"kind\": \"lair\")".into());
     }
     let number = o.get("number").and_then(Value::as_u64).ok_or("missing \"number\"")? as usize;
-    if !(1..=6).contains(&number) {
-        return Err("\"number\" must be 1-6".into());
+    // 1-6 are the lairs; 15 is the Rimewater Cavern, the Frostmarch's side dungeon.
+    if !(1..=6).contains(&number) && number != SIDE_DUNGEON {
+        return Err(format!("\"number\" must be 1-6 (or {SIDE_DUNGEON} for the side dungeon)"));
     }
     let mut warn = vec![];
     let name = o.get("name").and_then(Value::as_str).map(|s| s.to_uppercase()).filter(|s| !s.trim().is_empty());
-    let theme = o.get("theme").and_then(Value::as_u64).map(|t| t as usize).filter(|&t| t <= 11);
+    let theme = o.get("theme").and_then(Value::as_u64).map(|t| t as usize).filter(|&t| t <= THEME_RIME);
     let relic = match o.get("relic").and_then(Value::as_str) {
         None => None,
         Some(s) => Some(Relic::from_key(s).ok_or(format!("unknown relic \"{s}\""))?),
@@ -248,7 +256,7 @@ pub fn parse_keep(v: &Value) -> Result<(Keep, Vec<String>), String> {
         }
     }
     let entry = rooms.iter().position(|r| r.doors.iter().any(|d| d.to.is_none())).ok_or("no room has a door out of the lair (\"to\": \"exit\")")?;
-    if !rooms.iter().any(|r| r.boss_stairs) {
+    if !rooms.iter().any(|r| r.boss_stairs) && number != SIDE_DUNGEON {
         warn.push("no room has \"boss_stairs\": the boss can't be reached".into());
     }
     if !rooms.iter().any(|r| r.objects.iter().any(|o| matches!(o, KObj::BigChest { .. }))) && number <= 5 {

@@ -543,7 +543,8 @@ impl Game {
             }
             if self.mode == Mode::Play && self.pl.inv <= 0 && hit(b.x, b.y, b.r * 2.0, b.r * 2.0, px, py, 6.0, 6.0) {
                 b.dead = true;
-                self.hurt_from(b.dmg as i32, b.x - b.vx * 4.0, b.y - b.vy * 4.0);
+                let dmg = self.frost_ward(b.dmg as i32, b.el);
+                self.hurt_from(dmg, b.x - b.vx * 4.0, b.y - b.vy * 4.0);
             }
         }
         eb.retain(|b| !b.dead);
@@ -593,7 +594,7 @@ impl Game {
             let ox = self.rng.range(-e.w / 2.0, e.w / 2.0);
             self.part(e.x + ox, e.y - e.h / 2.0, 0.0, 0.4, 16, WHITE, 1, PK::Dot);
         }
-        let flying = matches!(e.k, EK::Bat | EK::Ghost);
+        let flying = matches!(e.k, EK::Bat | EK::Ghost | EK::Wraith);
         if e.kbx.abs() + e.kby.abs() > 0.05 {
             if flying {
                 e.x += e.kbx;
@@ -684,11 +685,12 @@ impl Game {
                 self.move_box(&mut e.x, &mut e.y, e.w, e.h, e.vx * f, e.vy * f);
             }
             EK::HoardDragon | EK::Dryad | EK::Treant | EK::Zombie | EK::GraveLord => self.upd_mini_enemy(e, f),
+            k if frost::is_frost_kind(k) => self.upd_frost(e, f),
             EK::Generator => {
                 let alive = counts.iter().find(|c| c.0 == e.id).map_or(0, |c| c.1);
                 if e.t % e.rate == 0 && alive < 4 && self.in_lair == 0 {
-                    let th = self.cur_room().theme.min(3);
-                    let k = self.rng.pick(POOLS[th]);
+                    let th = self.cur_room().theme;
+                    let k = self.rng.pick(frost::pool(th));
                     let (ox, oy) = (self.rng.range(-6.0, 6.0), self.rng.range(-6.0, 6.0));
                     let mut c = self.make_enemy(k, e.x + ox, e.y + oy, th);
                     c.spawn = 20;
@@ -721,7 +723,8 @@ impl Game {
             // Frozen enemies are harmless blocks of ice.
             if !e.dead && e.active() && e.touch > 0 && !e.st.frozen() && hit(e.x, e.y, e.w, e.h, p.x, p.y, p.w, p.h) {
                 let was = self.pl.inv;
-                self.hurt_from(e.touch, e.x, e.y);
+                let dmg = self.frost_ward(e.touch, e.el);
+                self.hurt_from(dmg, e.x, e.y);
                 if was <= 0 && self.pl.inv > 0 {
                     // The monster bounces off too and staggers, so it can't cling to the mage.
                     let (dx, dy) = (e.x - p.x, e.y - p.y);
@@ -742,8 +745,8 @@ impl Game {
 /// How far a monster is pushed by hits (1 = a normal monster).
 fn kb_weight(k: EK) -> f32 {
     match k {
-        EK::Generator | EK::HoardDragon => 0.0,
-        EK::Golem => 0.4,
+        EK::Generator | EK::HoardDragon | EK::Wyrm => 0.0,
+        EK::Golem | EK::Yeti => 0.4,
         EK::Zombie => 0.7,
         EK::Dryad | EK::Treant | EK::GraveLord => 0.25,
         _ => 1.0,

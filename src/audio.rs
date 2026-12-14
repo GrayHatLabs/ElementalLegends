@@ -68,8 +68,10 @@ pub enum Song {
     Fortress,
     Sanctuary,
     Tower,
+    /// The Frostmarch and the Rimewater Cavern.
+    Frost,
 }
-const SONG_COUNT: usize = 14;
+const SONG_COUNT: usize = 15;
 
 // ---------------------------------------------------------------- instruments
 #[derive(Clone, Copy, PartialEq)]
@@ -321,6 +323,18 @@ const SANCTUARY: SongText = SongText {
     ],
 };
 
+/// The Frostmarch: a slow, glassy D minor theme of bells over a harp.
+const FROST: SongText = SongText {
+    bpm: 84.0,
+    div: 4.0,
+    tracks: &[
+        (P_BELL, 0.95, "D6 - - - A5 - - - F5 - E5 - D5 - - - | F5 - - - G5 - A5 - Bb5 - - - A5 - - - | G5 - - - E5 - G5 - C6 - - - Bb5 - A5 - | A5 - - - - - - - C#5 - - - E5 - - -"),
+        (P_HARP, 0.8, "D4 F4 A4 D5 A4 F4 D4 F4 A4 D5 F5 D5 A4 F4 D4 A3 | Bb3 D4 F4 Bb4 F4 D4 Bb3 D4 F4 Bb4 D5 Bb4 F4 D4 Bb3 F3 | C4 E4 G4 C5 G4 E4 C4 E4 G4 C5 E5 C5 G4 E4 C4 G3 | A3 C#4 E4 A4 E4 C#4 A3 C#4 E4 A4 C#5 A4 E4 C#4 A3 E3"),
+        (P_STRINGS, 0.66, "D3+F3+A3 - - - - - - - - - - - - - - - | Bb2+D3+F3 - - - - - - - - - - - - - - - | C3+E3+G3 - - - - - - - - - - - - - - - | A2+C#3+E3 - - - - - - - - - - - - - - -"),
+        (P_BASS, 0.75, "D2 - - - - - - - A2 - - - - - - - | Bb1 - - - - - - - F2 - - - - - - - | C2 - - - - - - - G2 - - - - - - - | A1 - - - - - - - E2 - - - - - - -"),
+    ],
+};
+
 const TOWER: SongText = SongText {
     bpm: 120.0,
     div: 4.0,
@@ -483,7 +497,7 @@ fn mtof(m: u8) -> f32 {
 
 impl Synth {
     pub fn new(sr: f32) -> Self {
-        let order = [TITLE, FIELD, LAIR, VILLAGE, CRYPT, SWAMP, VOLCANO, DUNGEON, SHRINE, CATACOMB, CASTLE, FORTRESS, SANCTUARY, TOWER];
+        let order = [TITLE, FIELD, LAIR, VILLAGE, CRYPT, SWAMP, VOLCANO, DUNGEON, SHRINE, CATACOMB, CASTLE, FORTRESS, SANCTUARY, TOWER, FROST];
         let songs: Vec<SongData> = order.iter().map(parse).collect();
         debug_assert_eq!(songs.len(), SONG_COUNT);
         let echo_len = |s: f32| vec![0.0; (sr * s) as usize + 1];
@@ -878,7 +892,7 @@ pub fn render_music(dir: &str, secs: f32) -> std::io::Result<()> {
     let sr = 44100u32;
     let songs = [
         Song::Title, Song::Village, Song::Field, Song::Crypt, Song::Swamp, Song::Volcano, Song::Dungeon, Song::Lair, Song::Shrine,
-        Song::Catacomb, Song::Castle, Song::Fortress, Song::Sanctuary, Song::Tower,
+        Song::Catacomb, Song::Castle, Song::Fortress, Song::Sanctuary, Song::Tower, Song::Frost,
     ];
     for song in songs {
         let mut s = Synth::new(sr as f32);
@@ -937,7 +951,7 @@ mod tests {
         let mut s = Synth::new(22050.0);
         for song in [
             Song::Title, Song::Field, Song::Lair, Song::Village, Song::Crypt, Song::Swamp, Song::Volcano, Song::Dungeon, Song::Shrine,
-            Song::Catacomb, Song::Castle, Song::Fortress, Song::Sanctuary, Song::Tower,
+            Song::Catacomb, Song::Castle, Song::Fortress, Song::Sanctuary, Song::Tower, Song::Frost,
         ] {
             let d = &s.songs[song as usize];
             assert!(d.len >= 16, "{song:?} has a full bar");

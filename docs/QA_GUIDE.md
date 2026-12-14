@@ -65,6 +65,8 @@ Regions:
 - **Old Crypt:** the west side, with lair 2.
 - **Mirefen:** the north and east, with lairs 3, 4 and 5.
 - **Emberpeak:** the south-east, with lair 6.
+- **Frostmarch:** an optional snowy region off the map's east edge, through area 17's east
+  door. The world map shows it on its own page while you are there (see *Frostmarch* below).
 
 ### Relic gates (blocked paths on the overworld)
 
@@ -269,9 +271,67 @@ all 5 to the scholar in the village to learn **Arcane Blink** (R1).
 | Phoenix | 38 | When it dies it becomes an egg; smash the egg within 8 s | Heart container, elixir |
 | Doppelganger | 18 | Immune to your element; switch at a shrine on the screen and hit it before it copies you | Mirror charm (+20% bolts) |
 
+## Frostmarch (optional region)
+
+Walk out of area **17**'s east door (Mirefen, the screen with Cave 5). The Frostmarch is six
+snowy areas that sit off the main map; the world map switches to a Frostmarch page while you
+are there, with a "< MIREFEN" label pointing home. Monsters here are a step tougher than the
+region you came from, and most of them deal **ice** damage.
+
+```text
+        x=8              x=9 .. x=10
+y=0   40 Frozen Lake   [ 42 big: Snowfield        ]
+y=1   41 Pass  <- 17   [ 42                       ]
+y=2   43 Pine Hollow   44 Frost Wyrm   45 Ice Shrine
+       (cavern mouth)
+```
+
+| Area | What is there |
+|---|---|
+| 41 Pass | Entry from area 17. Pines, wolves |
+| 40 Frozen Lake | A lake with an island chest (gems). Freeze the water with **ice** bolts to walk over |
+| 42 Snowfield | A big open field; packs of wolves, yetis and beetles |
+| 43 Pine Hollow | Mouth of the **Rimewater Cavern** side dungeon |
+| 44 Frost Wyrm | The region's mini-boss (one-time) |
+| 45 Ice Shrine | An ice orb shrine and a hidden cache |
+
+**Monsters**
+
+| Monster | Tip |
+|---|---|
+| Snow wolf | Fast. Circles you, crouches, then lunges in a straight line; step aside |
+| Yeti | Slow and heavy (barely knocked back). Throws snowballs from range; fire hurts it |
+| Frost wraith | Flies over water; fires a three-way spread of ice shards |
+| Ice beetle | Hides in its shell after a hit, and the shell shrugs off bolts; fire or earth cracks the shell open |
+
+**Frost Wyrm (area 44).** It roams, rears up, breathes ice, and dives under the snow. It
+can't be hurt while burrowed (watch the snow trail and move). When it **rears up or
+breathes**, its throat glows: a **fire** bolt there dazes it, and it takes big damage while
+dazed. At half health it calls two ice beetles. Reward: coins and a **heart container**.
+
+**Rimewater Cavern (side dungeon, 7 rooms, lair-style).** Entered from Pine Hollow. It is
+not one of the five lairs and isn't needed for the Dark Tower.
+
+1. **Entrance** (two wolves). East to the **Drifts**: a sealed fight; win to open the chest
+   with the **small key**.
+2. North of the entrance, the **Hall** has a stream across it. Freeze it with **ice** bolts to
+   cross. The **map** chest is in the north-east corner. Use the small key on the north door.
+3. **Pool** (dark): hit the three crystals in order **fire, ice, storm** (orb shrines in the
+   room let you switch). The east door opens to the Crown room.
+4. West of the Hall, the **Gallery**: push each ice block up its walled lane onto its plate.
+   Both plates down opens the north door.
+5. **Vault** (north of the Gallery): the **big key** and 60 gold.
+6. **Crown** (east of the Pool, a wraith and a wolf): the great chest holds the **Frost Ward**
+   charm (ice damage to you is halved); a small chest in the south-east corner has 2 elixirs.
+
+Leave through the entrance's south exit. After the great chest the cave mouth shows the
+cleared rune.
+
 ## Known rough edges to watch for
 
 - **Mini-bosses** haven't been played by a person yet, so balance and feel are untested.
+- **Frostmarch and the Rimewater Cavern** are new and untested by a person: wyrm balance,
+  wolf lunges, and the cavern route all need a playtest.
 - **Handheld:** check frame rate in busy fights, button labels, and that the picture fills the
   screen.
 - **Log file:** if the handheld port won't start, check `roms/ports/elementallegends/log.txt`.

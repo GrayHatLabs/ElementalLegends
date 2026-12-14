@@ -745,5 +745,17 @@ pub fn build_themes() -> Vec<Theme> {
     let cave_floors = floors(|s, d| flagstone(rgb(0x3a3028), s, d), 1101);
     let cave_walls = vec![boulder(&cave_floors[0]), boulder(&cave_floors[1])];
     let cave = theme("CAVE", cave_floors, cave_walls, rgb(0x7c6c58), true);
-    vec![forest, crypt, swamp, volcano, shrine, crypt_d, castle, fortress, sanctuary, tower, shop, cave]
+    // The Frostmarch (overworld tundra east of Mirefen, index 12) and the Rimewater Cavern
+    // under it (index 13), see game/frost.rs.
+    let snow_floors = floors(|s, d| flagstone(rgb(0xb8c8dc), s, d), 1201);
+    let snow_walls = vec![tree(&snow_floors[0], 7), boulder(&snow_floors[1])];
+    let frost = theme("FROSTMARCH", snow_floors, snow_walls, rgb(0xd8e8fc), false);
+    let rime = theme(
+        "RIMEWATER CAVERN",
+        floors(|s, d| flagstone(rgb(0x2c3c50), s, d), 1301),
+        wall_set(|s| bricks(rgb(0x78a8c8), s), 47),
+        rgb(0xa4e4fc),
+        true,
+    );
+    vec![forest, crypt, swamp, volcano, shrine, crypt_d, castle, fortress, sanctuary, tower, shop, cave, frost, rime]
 }

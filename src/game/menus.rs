@@ -225,10 +225,15 @@ impl Game {
         for p in img.px.iter_mut() {
             *p = fog;
         }
-        for r in &self.rooms {
+        // The Frostmarch has its own page (it lies east of the 8x8 map), centred.
+        let here = if self.dungeon.is_some() { self.gate_room } else { self.room };
+        let frost_page = self.rooms.get(here).map_or(false, in_frostmarch);
+        let (px0, py0) = if frost_page { (80 - FROST_X as i32 * 32, 52) } else { (0, 0) };
+        let page = |r: &&crate::world::Room| in_frostmarch(r) == frost_page;
+        for r in self.rooms.iter().filter(page) {
             let th = &self.themes[r.theme];
             let (floor, wall, water) = self.theme_map_colours(r.theme);
-            let (bx, by) = (r.x as i32 * 32, r.y as i32 * 26);
+            let (bx, by) = (px0 + r.x as i32 * 32, py0 + r.y as i32 * 26);
             for (ty, row) in r.tiles.iter().enumerate() {
                 for (tx, &t) in row.iter().enumerate() {
                     let c = match t {
@@ -245,7 +250,7 @@ impl Game {
                     for dy in 0..px {
                         for dx in 0..px {
                             let (x, y) = (bx + tx as i32 * px + dx, by + ty as i32 * px + dy);
-                            if x < 256 && y < 208 {
+                            if (0..256).contains(&x) && (0..208).contains(&y) {
                                 img.px[(y * 256 + x) as usize] = c;
                             }
                         }
@@ -256,13 +261,17 @@ impl Game {
         }
         scr.blit_hd(&img, ox as f32, oy as f32, false);
         // Area borders (thin, darker) so big areas read as one place.
-        for r in self.rooms.iter().filter(|r| r.visited) {
+        let (ox, oy) = (ox + px0, oy + py0);
+        if frost_page {
+            scr.text("< MIREFEN", ox + FROST_X as i32 * 32 - 46, oy + 26 + 9, rgb(0x747474), Align::Center, 8);
+        }
+        for r in self.rooms.iter().filter(page).filter(|r| r.visited) {
             let (x, y, w, h) = (ox + r.x as i32 * 32, oy + r.y as i32 * 26, r.cw as i32 * 32, r.ch as i32 * 26);
             scr.blend(x, y, w, 1, BLACK, 0.35);
             scr.blend(x, y, 1, h, BLACK, 0.35);
         }
         // Landmarks.
-        for r in self.rooms.iter().filter(|r| r.visited) {
+        for r in self.rooms.iter().filter(page).filter(|r| r.visited) {
             let (cx, cy) = (ox + r.x as i32 * 32 + r.cw as i32 * 16, oy + r.y as i32 * 26 + r.ch as i32 * 13);
             if r.gate > 0 {
                 let cleared = self.s.cleared[r.gate];

@@ -167,10 +167,15 @@ impl Game {
         let r = &self.rooms[ri];
         let (dx, dy) = self.door_pos(ri);
         let (x, base) = (dx as i32 + ox, dy as i32 - 8 + oy);
-        let art = [format!("obj_cave_{}", r.theme.min(3)), "obj_cave".to_string()];
+        let art = if r.theme == THEME_FROST {
+            ["obj_cave_frost".to_string(), "obj_cave_1".to_string()]
+        } else {
+            [format!("obj_cave_{}", r.theme.min(3)), "obj_cave".to_string()]
+        };
         if !art.iter().any(|a| self.obj_hd(scr, a, x as f32, base as f32)) {
             let (rock, lit, dark) = match r.theme {
                 0 => (0x6c7458, 0x8c9470, 0x3c4430),
+                THEME_FROST => (0x8898b0, 0xe4ecf4, 0x485870),
                 1 => (0x60606c, 0x84848c, 0x34343c),
                 2 => (0x5c5040, 0x7c6c58, 0x342c20),
                 _ => (0x4c3434, 0x6c4c44, 0x2c1c1c),
@@ -606,7 +611,7 @@ impl Game {
             }
             return;
         }
-        if self.draw_encounter(scr, e) || self.draw_mini_hd(scr, e) || self.draw_mini_enemy(scr, e) {
+        if self.draw_frost(scr, e) || self.draw_encounter(scr, e) || self.draw_mini_hd(scr, e) || self.draw_mini_enemy(scr, e) {
             return;
         }
         let still = e.st.immobile();
@@ -1089,6 +1094,20 @@ impl Game {
                     let y = wrap((h >> 16) as i32 % ph - (f * speed) as i32 - cy * 3 / 5, ph) + HUD_PX;
                     let c = [rgb(0xfce040), rgb(0xfc9838), rgb(0xd82800)][((f as u32 / 8 + i) % 3) as usize];
                     scr.fill_screen(x, y, 1, 1 + (h % 2) as i32, c);
+                }
+            }
+            THEME_FROST => {
+                // Snowfall: big slow flakes in front, small fast ones behind, swaying.
+                for i in 0..26u32 {
+                    let h = hash(i + 160);
+                    let near = i % 3 == 0;
+                    let speed = if near { 0.45 } else { 0.25 } + (h % 100) as f32 / 400.0;
+                    let par = if near { 4 } else { 2 };
+                    let sway = ((f * 0.02 + i as f32 * 1.3).sin() * 10.0) as i32;
+                    let x = wrap((h >> 8) as i32 % pw + sway - cx * par / 5, pw);
+                    let y = wrap((h >> 16) as i32 % ph + (f * speed) as i32 - cy * par / 5, ph) + HUD_PX;
+                    let c = if near { WHITE } else { rgb(0xd4ecfc) };
+                    scr.fill_screen(x, y, if near { 2 } else { 1 }, if near { 2 } else { 1 }, c);
                 }
             }
             _ => {}

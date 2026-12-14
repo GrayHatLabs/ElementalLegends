@@ -401,7 +401,7 @@ function solvable2(L, G) {
 function runCheck2(L, add) {
   for (const p of L.problems || []) add('error', null, p);
   if (L.kind !== 'lair') add('error', null, 'format 2 is for lairs ("kind": "lair"), got ' + JSON.stringify(L.kind));
-  if (!isInt(L.number) || L.number < 1 || L.number > 6) add('error', null, '"number" must be 1-6 (got ' + JSON.stringify(L.number) + ')');
+  if (!isInt(L.number) || ((L.number < 1 || L.number > 6) && L.number !== 15)) add('error', null, '"number" must be 1-6, or 15 for the Frostmarch side dungeon (got ' + JSON.stringify(L.number) + ')');
   if (S.savedName && S.savedName !== fileName(L)) add('warn', null, 'opened as ' + S.savedName + ' but the number makes it ' + fileName(L));
   if (typeof L.name !== 'string') add('error', null, '"name" must be a string');
   else if (!NAME_RE.test(L.name)) add('error', null, 'name "' + L.name + '": upper-case letters, digits and basic punctuation only');

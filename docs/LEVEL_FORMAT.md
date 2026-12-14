@@ -17,6 +17,7 @@ cave or lair. The overworld stays procedurally generated.
 |---|---|
 | `cave_1.json` .. `cave_8.json` | Optional caves, numbered from the nearest (1) to the farthest (8) |
 | `lair_1.json` .. `lair_6.json` | Lair dungeons 1-5 and the Dark Tower (6); the boss arenas are not editable |
+| `side_15.json` | The Rimewater Cavern, an optional format 2 side dungeon in the Frostmarch (number 15) |
 
 ## Top level
 
@@ -134,7 +135,7 @@ until the puzzle is solved if it has `"hidden": true`.
 
 | Key | Default | Values |
 |---|---|---|
-| `kind` | required | `slime`, `bat`, `skeleton`, `imp`, `ghost`, `golem`, `zombie`, `generator` |
+| `kind` | required | `slime`, `bat`, `skeleton`, `imp`, `ghost`, `golem`, `zombie`, `generator`, and the Frostmarch beasts `wolf`, `yeti`, `wraith`, `beetle` |
 | `element` | the kind's usual element | `fire`, `ice`, `storm`, `earth`, `neutral` |
 | `x`, `y` | required | Tile column 0-15 and row 0-12, placed at the tile centre |
 | `hp` | the kind's usual HP (grows with the region) | Number |
@@ -169,6 +170,8 @@ automatically.
 | 3 | Emberpeak | 9 | Dark tower |
 | 4 | Overgrown shrine | 10 | Village shop |
 | 5 | Underground crypt | 11 | Cave |
+|  |  | 12 | Frostmarch (snow) |
+|  |  | 13 | Rimewater cavern (ice) |
 
 ## Validation
 
@@ -284,3 +287,9 @@ The game checks every format 2 lair when it loads (warnings go to the console):
 
 `scripts/design_lairs.py` also lints each room: blocked doorways, objects in walls and
 things that can't be reached on foot (anything that needs a relic is marked as intended).
+
+## Side dungeons
+
+`levels/side_15.json` uses format 2 with `"number": 15` and theme 13. It has no boss stairs
+(the boss-stairs check is skipped for it) and no `relic`: its great chest gives the Frost Ward
+charm. It was drawn with `scripts/design_side.py`; the JSON is the source of truth.

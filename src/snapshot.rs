@@ -593,6 +593,7 @@ pub fn run(dir: Option<&str>) -> i32 {
     // ---------------------------------------------------------------- overworld encounters
     encounters(&mut t);
     encounters2(&mut t);
+    frostmarch(&mut t);
 
     // ---------------------------------------------------------------- dungeons, puzzles, stairs, bosses
     for n in 1..=6 {
@@ -2112,4 +2113,225 @@ fn gate_tests(t: &mut T) {
         t.check(t.g.debug_tile(oc, orow) != tile, &format!("gates: the relic clears the {name}"));
         t.g.debug_clear_relics();
     }
+}
+
+/// The Frostmarch region: its areas, monsters, the Frost Wyrm and the Rimewater Cavern.
+fn frostmarch(t: &mut T) {
+    use crate::world::*;
+    const T_WATER: u8 = 2;
+    const T_ICE: u8 = 3;
+    const T_SEAL: u8 = 6;
+    println!("[frostmarch] the frozen region east of Mirefen");
+    t.release();
+    t.g.debug_enc_clear();
+    t.g.debug_levels_builtin();
+    t.g.debug_god();
+    let frost = t.g.debug_frost_rooms();
+    t.check(frost.len() == 6, "frost: the Frostmarch has six areas");
+    let is_frost_mob = |k: &str| matches!(k, "Wolf" | "Yeti" | "Wraith" | "Beetle" | "Generator");
+    // Walk in through the real doorway on Mirefen's east edge.
+    let Some((gate, gy)) = t.g.debug_frost_gate() else {
+        t.check(false, "frost: a doorway leads in from the main world");
+        return;
+    };
+    let (gw, _) = t.g.debug_room_size(gate);
+    t.g.debug_play_room(gate, gw - 30.0, gy);
+    t.g.debug_kill_enemies();
+    t.hold_until(Btn::Right, 300, |g| frost.contains(&g.debug_room()) && !g.debug_scrolling());
+    t.release();
+    t.frames(5);
+    let pass = t.g.debug_room();
+    t.check(frost.contains(&pass), "frost: walking east from Mirefen enters the Frostmarch");
+    t.check(t.g.debug_theme_name() == "FROSTMARCH" && t.g.debug_area_song() == "Frost", "frost: snowy tileset and its own music");
+    let kinds: Vec<String> = t.g.debug_mobs().iter().map(|m| m.kind.clone()).collect();
+    println!("  mobs on the pass: {kinds:?}");
+    t.check(kinds.iter().all(|k| is_frost_mob(k)), "frost: only Frostmarch beasts roam here");
+    t.shot("f0_frost_pass");
+    // The snowfield (2x2 wilderness).
+    let field = *frost.iter().find(|&&i| t.g.debug_room_size(i).0 > 300.0).unwrap_or(&pass);
+    t.g.debug_kill_enemies();
+    let (pw, _) = t.g.debug_room_size(pass);
+    t.g.debug_set_player(pw - 30.0, (32 + 6 * 16 + 8) as f32, b'r');
+    t.hold_until(Btn::Right, 300, |g| g.debug_room() == field && !g.debug_scrolling());
+    t.release();
+    t.frames(3);
+    let kinds: Vec<String> = t.g.debug_mobs().iter().map(|m| m.kind.clone()).collect();
+    println!("  mobs on the snowfield: {kinds:?}");
+    t.check(!kinds.is_empty() && kinds.iter().all(|k| is_frost_mob(k)), "frost: the snowfield has a pack of Frostmarch beasts");
+    t.shot("f1_frost_snowfield");
+    // The four monsters.
+    t.g.debug_kill_enemies();
+    let (px, py) = (256.0, 200.0);
+    t.g.debug_set_player(px, py, b'u');
+    let wolf = t.g.debug_frost_spawn("Wolf", px + 70.0, py);
+    let yeti = t.g.debug_frost_spawn("Yeti", px - 70.0, py - 20.0);
+    let wraith = t.g.debug_frost_spawn("Wraith", px, py - 80.0);
+    let beetle = t.g.debug_frost_spawn("Beetle", px + 30.0, py + 50.0);
+    t.frames(2);
+    t.shot("f2_frost_monsters");
+    let (mut lunged, mut threw, mut shots) = (false, false, 0);
+    for _ in 0..500 {
+        t.g.debug_set_player(px, py, b'u');
+        t.frames(1);
+        let mobs = t.g.debug_mobs();
+        lunged |= mobs.iter().any(|m| m.id == wolf && m.mode == 2);
+        threw |= mobs.iter().any(|m| m.id == yeti && m.mode == 1);
+        shots = shots.max(t.g.debug_enemy_bullets());
+    }
+    t.check(lunged, "frost: the snow wolf crouches and lunges");
+    t.check(threw && shots > 0, "frost: the yeti hurls snowballs (and the wraith casts ice shards)");
+    t.check(t.g.debug_mobs().iter().any(|m| m.id == wraith), "frost: the frost wraith keeps its distance");
+    let hp = |t: &T, id: u32| t.g.debug_mobs().into_iter().find(|m| m.id == id).map_or(-1.0, |m| m.hp);
+    let mode = |t: &T, id: u32| t.g.debug_mobs().into_iter().find(|m| m.id == id).map_or(99, |m| m.mode);
+    t.g.debug_hit(beetle, 1.0, 1);
+    t.check(mode(t, beetle) == 1, "frost: a hit makes the ice beetle hide in its shell");
+    let h0 = hp(t, beetle);
+    t.g.debug_hit(beetle, 1.0, 2);
+    t.check((hp(t, beetle) - h0).abs() < 0.01, "frost: storm bolts clink off the crystal shell");
+    t.g.debug_hit(beetle, 1.0, 0);
+    t.check(mode(t, beetle) == 0 && hp(t, beetle) < h0, "frost: fire cracks the shell and hurts the beetle");
+    t.g.debug_kill_enemies();
+    // The frozen lake: ice bolts freeze a road to the island chest.
+    let lake = frost.iter().copied().find(|&i| t.g.debug_room_xy(i) == (FROST_X, 0));
+    if let Some(lake) = lake {
+        t.g.debug_play_room(lake, 128.0, 220.0);
+        t.g.debug_kill_enemies();
+        t.frames(2);
+        t.check(t.g.debug_tile(7, 8) == T_WATER, "frost: open water surrounds the lake's island");
+        t.g.debug_set_element(1);
+        let (fx, fy) = tc(7, 10);
+        t.fire_from(fx, fy, b'u');
+        t.check(t.g.debug_tile(7, 8) == T_ICE, "frost: an ice bolt freezes the lake's water");
+        t.shot("f3_frost_lake");
+    } else {
+        t.check(false, "frost: the frozen lake exists");
+    }
+    // The Frost Wyrm.
+    println!("[frostmarch] the Frost Wyrm");
+    if let Some(room) = t.g.debug_mini_room(MINI_WYRM) {
+        let max0 = t.g.debug_max().0;
+        t.g.debug_play_room(room, 128.0, 200.0);
+        let (cx, cy) = t.g.debug_enc().center;
+        t.g.debug_set_player(cx, cy + 40.0, b'u');
+        t.frames(3);
+        t.check(t.g.debug_mini_seen(MINI_WYRM), "wyrm: its screen is marked as discovered");
+        let w = t.g.debug_mob("Wyrm");
+        t.check(w.as_ref().map_or(false, |w| w.mode == 4), "wyrm: it starts under the snow");
+        if let Some(w) = w {
+            let h0 = hp(t, w.id);
+            t.g.debug_hit(w.id, 5.0, 0);
+            t.check((hp(t, w.id) - h0).abs() < 0.01, "wyrm: it can't be hurt while burrowed");
+            let mut seen = [false; 7];
+            let mut shot_rear = false;
+            for _ in 0..1500 {
+                t.g.debug_set_player(cx, cy + 40.0, b'u');
+                t.frames(1);
+                let m = mode(t, w.id);
+                if (m as usize) < 7 {
+                    seen[m as usize] = true;
+                }
+                if m == 0 && !seen[1] {
+                    continue;
+                }
+                if m == 1 && !shot_rear {
+                    shot_rear = true;
+                    t.shot("f4_wyrm_rear");
+                }
+                if m == 1 {
+                    break;
+                }
+            }
+            t.check(seen[6] && seen[0], "wyrm: it bursts out of the snow and slithers after you");
+            t.check(seen[1], "wyrm: it rears up to breathe frost");
+            t.g.debug_hit(w.id, 1.0, 0);
+            t.check(mode(t, w.id) == 5, "wyrm: a fire bolt into its glowing throat scorches and dazes it");
+            t.frames(10);
+            t.shot("f5_wyrm_dazed");
+            t.g.debug_hit(w.id, 9999.0, 0);
+            t.frames(3);
+            t.check(t.g.debug_mini_done(MINI_WYRM) && t.g.debug_max().0 == max0 + 4, "wyrm: beating it gives a heart container");
+        }
+    } else {
+        t.check(false, "wyrm: has a home screen");
+    }
+    // The Rimewater Cavern (side dungeon).
+    println!("[frostmarch] the Rimewater Cavern");
+    let hollow = t.g.debug_cave_room(FROST_CAVE);
+    t.check(hollow.is_some(), "cavern: its mouth is in the Frostmarch");
+    let Some(hollow) = hollow else { return };
+    let (dx, dy) = t.g.debug_door(hollow);
+    t.g.debug_play_room(hollow, dx, dy + 30.0);
+    t.g.debug_kill_enemies();
+    t.hold_until(Btn::Up, 200, |g| g.debug_dungeon().map_or(false, |d| d.0 == 15));
+    t.frames(10);
+    t.check(t.g.debug_dungeon().map_or(false, |d| d.0 == 15) && t.g.debug_keep_ids().len() == 7, "cavern: walking into the mouth enters the 7-room Rimewater Cavern");
+    t.check(t.g.debug_theme_name() == "RIMEWATER CAVERN" && t.g.debug_area_song() == "Frost", "cavern: ice-cave tileset and the Frostmarch music");
+    t.check(!t.g.debug_cave_cleared(FROST_CAVE), "cavern: not cleared yet");
+    t.shot("f6_cavern_entry");
+    // Hall of Icicles: the stream freezes into a road.
+    t.g.debug_keep_goto("hall");
+    t.g.debug_kill_enemies();
+    t.frames(5);
+    t.g.debug_set_element(1);
+    let (sx, sy) = tc(8, 8);
+    t.fire_from(sx, sy, b'u');
+    t.fire_from(sx, sy, b'u');
+    t.check(t.g.debug_tile(8, 5) == T_ICE && t.g.debug_tile(8, 4) == T_ICE, "cavern: ice bolts freeze the hall's stream");
+    // Glacier Gallery: two ice blocks slide onto their plates.
+    t.g.debug_keep_goto("gallery");
+    t.g.debug_kill_enemies();
+    t.frames(5);
+    t.check(t.g.debug_tile(8, 0) == T_SEAL, "cavern: the gallery's north door is shut until the plates are covered");
+    let (bx, by) = tc(3, 10);
+    t.g.debug_set_player(bx, by + 2.0, b'u');
+    t.hold_until(Btn::Up, 90, |g| g.debug_objs().iter().any(|o| o.kind == "iceblock" && o.r == 3));
+    t.release();
+    t.frames(60);
+    let (bx, by) = tc(5, 9);
+    t.g.debug_set_player(bx, by, b'r');
+    t.hold_until(Btn::Right, 90, |g| g.debug_objs().iter().any(|o| o.kind == "iceblock" && o.c == 12));
+    t.release();
+    t.frames(90);
+    t.check(t.g.debug_keep().5 && t.g.debug_tile(8, 0) != T_SEAL, "cavern: both ice blocks on their plates open the north door");
+    t.shot("f7_cavern_gallery");
+    // Rime Vault: the big key; Frost Crown: the great chest and the Frost Ward.
+    t.g.debug_keep_goto("vault");
+    t.g.debug_kill_enemies();
+    t.frames(5);
+    let (kx, ky) = tc(8, 6);
+    t.g.debug_set_player(kx, ky + 20.0, b'u');
+    t.walk_to(kx, ky + 10.0, 60);
+    t.frames(3);
+    t.check(t.g.debug_keep().1, "cavern: the Rime Vault holds the big key");
+    t.g.debug_keep_goto("crown");
+    t.g.debug_kill_enemies();
+    t.frames(5);
+    let relics = t.g.debug_relics();
+    let (cx, cy) = tc(8, 5);
+    t.g.debug_set_player(cx, cy + 22.0, b'u');
+    t.walk_to(cx, cy + 12.0, 60);
+    t.frames(3);
+    t.check(t.g.debug_charms() & 8 != 0 && t.g.debug_relics() == relics, "cavern: the great chest holds the Frost Ward charm (no relic)");
+    t.check(t.g.debug_frost_ward(4) == 2, "cavern: the Frost Ward halves ice damage");
+    t.check(t.g.debug_cave_cleared(FROST_CAVE), "cavern: the cavern counts as cleared");
+    t.frames(20);
+    t.shot("f8_cavern_frost_ward");
+    // Out again, back at the cavern mouth; the map shows the Frostmarch page.
+    t.g.debug_keep_goto("entry");
+    t.frames(5);
+    t.hold_until(Btn::Down, 300, |g| g.debug_dungeon().is_none() && g.debug_mode() == Mode::Play);
+    t.frames(30);
+    t.check(t.g.debug_dungeon().is_none() && t.g.debug_room() == hollow, "cavern: leaving puts you back at its mouth");
+    t.frames(60);
+    t.shot("f9_cavern_mouth_cleared");
+    t.tap(Btn::Start);
+    t.frames(2);
+    t.tap(Btn::Fire);
+    t.frames(2);
+    t.check(t.g.debug_paused(), "frost: the world map opens in the Frostmarch");
+    t.shot("f9b_frost_map");
+    t.tap(Btn::Start);
+    t.frames(2);
+    t.g.debug_set_element(0);
+    t.g.debug_levels_clear();
 }

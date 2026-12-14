@@ -8,4 +8,5 @@ pub const LEVELS: &[(&str, &str)] = &[
     ("lair_4.json", include_str!("../levels/lair_4.json")),
     ("lair_5.json", include_str!("../levels/lair_5.json")),
     ("lair_6.json", include_str!("../levels/lair_6.json")),
+    ("side_15.json", include_str!("../levels/side_15.json")),
 ];

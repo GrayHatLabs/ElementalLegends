@@ -280,6 +280,9 @@ impl Game {
     // ------------------------------------------------------------ damage hooks
     /// React to a hit. Returns false when the hit does no damage.
     pub(super) fn mini_hit(&mut self, e: &mut Enemy, el: Elem) -> bool {
+        if let Some(r) = self.frost_hit(e, el) {
+            return r;
+        }
         if super::encounters::is_encounter_kind(e.k) {
             return self.enc_hit(e, el);
         }
@@ -337,6 +340,9 @@ impl Game {
         any
     }
     pub(super) fn mini_defeated(&mut self, e: &Enemy) {
+        if e.k == EK::Wyrm {
+            return self.wyrm_defeated(e);
+        }
         if super::encounters::is_encounter_kind(e.k) {
             return self.enc_defeated(e);
         }

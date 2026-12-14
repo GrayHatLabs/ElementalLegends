@@ -57,7 +57,8 @@ pub(super) fn build_keep(k: &Keep, themes: &[Theme], toks: &std::collections::BT
     for (i, kr) in k.rooms.iter().enumerate() {
         let mut r = Room::sized(i, kr.x, kr.y, 9300 + n as u32 * 100 + i as u32, kr.w, kr.h);
         r.tiles = kr.tiles.clone();
-        r.theme = (n - 1).min(3);
+        // Room themes pick the roaming monsters: the cavern is full of Frostmarch beasts.
+        r.theme = if n == super::frost::FROST_N { THEME_RIME } else { (n - 1).min(3) };
         r.visited = toks.contains(&format!("v{i}"));
         let solved = toks.contains(&format!("s{i}"));
         for (di, d) in kr.doors.iter().enumerate() {
@@ -484,6 +485,21 @@ impl Game {
             });
             (x, y, cur, relic.unwrap_or(crate::keepdef::RELICS[(d.n - 1).min(4)]))
         };
+        if self.keep_n() == super::frost::FROST_N {
+            self.set_ktok(&format!("c{cur}.{i}"));
+            self.set_ktok("done");
+            self.s.charms |= super::frost::CHARM_FROST;
+            self.show_msg("YOU FOUND THE FROST WARD! A CHARM OF LIVING ICE: ICE ATTACKS NOW DO YOU HALF HARM.");
+            if let Some(m) = self.msg.as_mut() {
+                m.1 = 300;
+            }
+            self.part(x, y, 0.0, 0.0, 24, rgb(0xa4e4fc), 1, PK::Glow(22.0));
+            self.sfx(Sfx::Fanfare);
+            self.flash = 8;
+            let _ = relic;
+            self.save();
+            return;
+        }
         self.set_ktok(&format!("c{cur}.{i}"));
         self.s.relics |= 1 << relic.idx();
         let how = match relic {

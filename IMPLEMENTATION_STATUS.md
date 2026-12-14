@@ -187,7 +187,30 @@ The hand-designed lairs have no feast halls or pantries (those belonged to the o
   scaling would leave wide borders. No touch controls (needs a pad).
 - Verified only in the Android 14 emulator (title and element screens, screenshots). Not tried on a real device.
 
+## Frostmarch region (2026-12-13)
+
+An optional frozen-tundra region east of area 17 (Mirefen), with an optional side dungeon. The five lairs and
+the Dark Tower are unchanged; nothing on the main route needs the Frostmarch.
+
+| Item | Status | Notes |
+|---|---|---|
+| Six new overworld areas (40-45) off the map's east edge, entered from area 17's east door | H S | Appended after the original 40 areas, so old saves keep their area indices. Frozen lake with an island chest (ice bolts freeze the lake), snowfield, pass, Pine Hollow (cavern mouth), wyrm field, ice shrine cache. Walkability and layout unit tests cover them |
+| Tileset: theme 12 FROSTMARCH (snow, pine wall, icy water) and theme 13 RIMEWATER CAVERN (ice slabs, flagstones) | H S | PixelLab corner tilesets and 6 decos; snowfall ambience; own music theme (84 bpm, D minor) |
+| Monsters: snow wolf (circle, crouch, lunge), yeti (heavy, throws snowballs), frost wraith (flies, 3-way shards), ice beetle (shell after a hit; fire or earth cracks it) | H S | PixelLab sheets. They deal ice damage and use their own tier (a step above the region next door) |
+| Mini-boss: Frost Wyrm (area 44) | H S | Roams, rears, breathes ice, dives under the snow (immune). Fire into its throat while it rears or breathes dazes it. Calls two beetles at half health. Heart container + coins |
+| Side dungeon: Rimewater Cavern (`levels/side_15.json`, 7 rooms, format 2) | H S | Sealed fight for the small key, freeze a stream, light crystals fire/ice/storm in a dark room, two ice-block push lanes, big key vault, great chest with the **Frost Ward** charm (ice damage halved). The cave mouth shows the cleared rune after |
+| World map Frostmarch page, QA guide and level format docs | H S | |
+| Desktop and handheld builds | Built | `scripts/dev-build.sh` and `scripts/build-handheld.sh` succeed. **Not desktop-played, not run on hardware** |
+
+Art: 47 PixelLab generations (subscription only). Weaker pieces: the frost wraith is a simple ghost with low contrast on
+snow; the cavern wall reads as a raised plate, not a tall wall; snow ripples repeat per tile; the wyrm's burrow
+frames are code-made.
+
+Fixed in passing: the save loader masked charms to 3 bits, which would have dropped the Frost Ward on load.
+
 ## Known issues / next steps
+
+- **Save bug (found 2026-12-13, not fixed):** `SaveData::from_text` reads only the first 7 `dprog` values, so cave progress (dprog 7-14) is lost on load.
 
 - **First hardware run (2026-10-01, RG35XX Pro, Knulli):** the game runs and the user found it fun. On a fresh Knulli card the old launcher failed because PortMaster wasn't installed yet (Knulli installs it from Device Settings); the launcher now runs without PortMaster and logs to log.txt. The Ports menu had no picture; the package now ships cover.png and screenshot.png.
 - **Hardware test needed:** performance with heavy particle scenes on the H700 (particle cap is 700), button mapping, and fullscreen scaling.

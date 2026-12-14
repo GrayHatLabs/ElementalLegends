@@ -85,6 +85,9 @@ pub(super) fn layout(n: usize) -> (bool, Puz, Puz) {
     }
 }
 pub(super) fn dungeon_name(n: usize) -> &'static str {
+    if n == super::frost::FROST_N {
+        return "RIMEWATER CAVERN";
+    }
     if cave::is_cave(n) {
         return cave::cave_name(n);
     }
@@ -92,6 +95,9 @@ pub(super) fn dungeon_name(n: usize) -> &'static str {
         [n.min(6)]
 }
 pub(super) fn dungeon_theme(n: usize) -> usize {
+    if n == super::frost::FROST_N {
+        return THEME_RIME;
+    }
     3 + n.clamp(1, 6)
 }
 
@@ -531,7 +537,7 @@ impl Game {
     pub(super) fn start_dungeon(&mut self, n: usize) {
         let d = if n == shop::SHOP_N {
             shop::build_shop(&self.themes)
-        } else if let Some(k) = self.levels.keep(n).filter(|_| (1..=6).contains(&n)) {
+        } else if let Some(k) = self.levels.keep(n).filter(|_| (1..=6).contains(&n) || n == super::frost::FROST_N) {
             let toks = self.s.keeps.get(&n).cloned().unwrap_or_default();
             keep::build_keep(k, &self.themes, &toks)
         } else if cave::is_cave(n) {
@@ -554,7 +560,10 @@ impl Game {
         self.pan_y = 0.0;
         self.enter_droom();
         self.follow_cam(true);
-        if !cave && n != shop::SHOP_N {
+        if n == super::frost::FROST_N {
+            let done = self.cave_cleared(FROST_CAVE);
+            self.show_msg(if done { "THE RIMEWATER CAVERN. ITS FROZEN HALLS LIE STILL." } else { "THE RIMEWATER CAVERN. FROST CREEPS OVER THE WALLS... A GREAT CHEST LIES SOMEWHERE BELOW." });
+        } else if !cave && n != shop::SHOP_N {
             if self.s.cleared[n.min(6)] {
                 self.show_msg(format!("THE RUNE STONE GRINDS ASIDE. {} LIES QUIET NOW.", self.dname(n)));
             } else if self.in_keep() {
@@ -717,10 +726,21 @@ impl Game {
 
     // ------------------------------------------------------------ elemental interactions
     pub(super) fn freeze_water(&mut self, c: i32, r: i32) {
-        if self.dungeon.is_none() || self.in_lair > 0 || self.tile_at(c, r) != T_WATER {
+        if self.in_lair > 0 || self.tile_at(c, r) != T_WATER {
             return;
         }
-        self.set_tile(c, r, T_ICE);
+        if self.dungeon.is_none() {
+            // On the overworld only the Frostmarch's lakes freeze (they thaw on reload).
+            if !self.overworld() || !in_frostmarch(&self.rooms[self.room]) {
+                return;
+            }
+            let ri = self.room;
+            self.rooms[ri].tiles[r as usize][c as usize] = T_ICE;
+            let th = self.rooms[ri].theme;
+            render(&mut self.rooms[ri], &self.themes[th]);
+        } else {
+            self.set_tile(c, r, T_ICE);
+        }
         let (x, y) = tile_center(c, r);
         self.part(x, y, 0.0, 0.0, 12, rgb(0xa4e4fc), 1, PK::Crystal);
         self.sfx(Sfx::Freeze);
@@ -1138,7 +1158,7 @@ impl Game {
 
     /// A dungeon's display name: the level file's, else the built-in one.
     pub(super) fn dname(&self, n: usize) -> String {
-        if let Some(name) = self.levels.keep(n).filter(|_| (1..=6).contains(&n)).and_then(|k| k.name.clone()) {
+        if let Some(name) = self.levels.keep(n).filter(|_| (1..=6).contains(&n) || n == super::frost::FROST_N).and_then(|k| k.name.clone()) {
             return name;
         }
         let from_level = if n == shop::SHOP_N {
@@ -1171,6 +1191,10 @@ impl Game {
                 crate::levels::Mob::Golem => EK::Golem,
                 crate::levels::Mob::Zombie => EK::Zombie,
                 crate::levels::Mob::Generator => EK::Generator,
+                crate::levels::Mob::Wolf => EK::Wolf,
+                crate::levels::Mob::Yeti => EK::Yeti,
+                crate::levels::Mob::Wraith => EK::Wraith,
+                crate::levels::Mob::Beetle => EK::Beetle,
             };
             let mut m = self.make_enemy(k, x, y, th);
             if let Some(el) = e.element {

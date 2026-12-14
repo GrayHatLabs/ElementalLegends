@@ -1,0 +1,253 @@
+{
+  "format": 2,
+  "kind": "lair",
+  "number": 15,
+  "name": "RIMEWATER CAVERN",
+  "theme": 13,
+  "relic": null,
+  "rooms": [
+    {
+      "id": "entry",
+      "name": "FROZEN MOUTH",
+      "at": [1, 2],
+      "tiles": [
+        "################",
+        "#..............#",
+        "#..............#",
+        "#..#........#..#",
+        "#..............#",
+        "#..............#",
+        "#..............#",
+        "#..............#",
+        "#..............#",
+        "####........####",
+        "####........####",
+        "####........####",
+        "################"
+      ],
+      "doors": [
+        { "side": "s", "to": "exit" },
+        { "side": "n", "to": "hall" },
+        { "side": "e", "to": "drifts" }
+      ],
+      "enemies": [
+        { "kind": "wolf", "x": 5, "y": 6 },
+        { "kind": "wolf", "x": 10, "y": 6 }
+      ],
+      "objects": [
+        { "type": "tablet", "x": 5, "y": 3, "text": "Cold water bars the way on. Only ice can bridge it." },
+        { "type": "pot", "x": 4, "y": 8 },
+        { "type": "pot", "x": 11, "y": 8 }
+      ]
+    },
+    {
+      "id": "drifts",
+      "name": "SNOWDRIFT HOLLOW",
+      "at": [2, 2],
+      "tiles": [
+        "################",
+        "#..............#",
+        "#..............#",
+        "#...#......#...#",
+        "#..............#",
+        "#..............#",
+        "#..............#",
+        "#..............#",
+        "#..............#",
+        "#...#......#...#",
+        "#..............#",
+        "#..............#",
+        "################"
+      ],
+      "shutter": "combat",
+      "doors": [
+        { "side": "w", "to": "entry" }
+      ],
+      "enemies": [
+        { "kind": "wolf", "x": 6, "y": 4 },
+        { "kind": "wolf", "x": 10, "y": 8 },
+        { "kind": "yeti", "x": 9, "y": 3 },
+        { "kind": "beetle", "x": 5, "y": 9 }
+      ],
+      "objects": [
+        { "type": "chest", "x": 12, "y": 6, "contents": "small_key" },
+        { "type": "crate", "x": 2, "y": 2 },
+        { "type": "crate", "x": 13, "y": 2 },
+        { "type": "pot", "x": 13, "y": 10 }
+      ]
+    },
+    {
+      "id": "hall",
+      "name": "HALL OF ICICLES",
+      "at": [1, 1],
+      "tiles": [
+        "################",
+        "#..............#",
+        "#..............#",
+        "#..............#",
+        "####~~~~~~~~~~~#",
+        "####~~~~~~~~~~~#",
+        "#..............#",
+        "#..............#",
+        "#..............#",
+        "#..............#",
+        "#..............#",
+        "#..............#",
+        "################"
+      ],
+      "doors": [
+        { "side": "s", "to": "entry" },
+        { "side": "n", "to": "pool", "lock": "small" },
+        { "side": "w", "to": "gallery" }
+      ],
+      "enemies": [
+        { "kind": "beetle", "x": 8, "y": 8 }
+      ],
+      "objects": [
+        { "type": "shrine", "x": 3, "y": 9, "element": "ice" },
+        { "type": "tablet", "x": 12, "y": 9, "text": "Ice upon water makes a road." },
+        { "type": "chest", "x": 13, "y": 2, "contents": "map" },
+        { "type": "pot", "x": 2, "y": 10 },
+        { "type": "pot", "x": 13, "y": 10 }
+      ]
+    },
+    {
+      "id": "pool",
+      "name": "MOONLIT POOL",
+      "at": [1, 0],
+      "dark": true,
+      "tiles": [
+        "################",
+        "#..............#",
+        "#..............#",
+        "#..............#",
+        "#....~~~~~~....#",
+        "#....~~~~~~....#",
+        "#....~~~~~~....#",
+        "#....~~~~~~....#",
+        "#....~~~~~~....#",
+        "#..............#",
+        "#..............#",
+        "#..............#",
+        "################"
+      ],
+      "shutter": "crystals",
+      "doors": [
+        { "side": "s", "to": "hall", "lock": "small" },
+        { "side": "e", "to": "crown", "lock": "shutter" }
+      ],
+      "enemies": [
+        { "kind": "wraith", "x": 7, "y": 2 },
+        { "kind": "wraith", "x": 9, "y": 10 }
+      ],
+      "objects": [
+        { "type": "crystal", "x": 3, "y": 3, "element": "fire", "order": 1 },
+        { "type": "crystal", "x": 12, "y": 3, "element": "ice", "order": 2 },
+        { "type": "crystal", "x": 12, "y": 9, "element": "storm", "order": 3 },
+        { "type": "shrine", "x": 3, "y": 10, "element": "fire" },
+        { "type": "shrine", "x": 4, "y": 10, "element": "ice" },
+        { "type": "shrine", "x": 11, "y": 10, "element": "storm" },
+        { "type": "tablet", "x": 7, "y": 10, "text": "Thaw, then freeze, then wake the storm: so the moon pool opens." }
+      ]
+    },
+    {
+      "id": "gallery",
+      "name": "GLACIER GALLERY",
+      "at": [0, 1],
+      "tiles": [
+        "################",
+        "#..............#",
+        "#..#...........#",
+        "#.#o#..........#",
+        "#.#.#..........#",
+        "#.#.#..........#",
+        "#.#.#..........#",
+        "#.#.#..........#",
+        "#.#.#.#######..#",
+        "#.#.#.......o#.#",
+        "#.....#######..#",
+        "#..............#",
+        "################"
+      ],
+      "shutter": "plates",
+      "doors": [
+        { "side": "e", "to": "hall" },
+        { "side": "n", "to": "vault", "lock": "shutter" }
+      ],
+      "enemies": [
+        { "kind": "beetle", "x": 10, "y": 5 }
+      ],
+      "objects": [
+        { "type": "ice_block", "x": 3, "y": 9 },
+        { "type": "ice_block", "x": 7, "y": 9 },
+        { "type": "tablet", "x": 9, "y": 4, "text": "Two plates sleep under the glacier. Send the ice home." },
+        { "type": "pot", "x": 13, "y": 2 },
+        { "type": "pot", "x": 6, "y": 2 }
+      ]
+    },
+    {
+      "id": "vault",
+      "name": "RIME VAULT",
+      "at": [0, 0],
+      "tiles": [
+        "################",
+        "#..............#",
+        "#..............#",
+        "#..............#",
+        "#...#......#...#",
+        "#..............#",
+        "#..............#",
+        "#..............#",
+        "#...#......#...#",
+        "#..............#",
+        "#..............#",
+        "#..............#",
+        "################"
+      ],
+      "doors": [
+        { "side": "s", "to": "gallery", "lock": "shutter" }
+      ],
+      "enemies": [
+        { "kind": "yeti", "x": 8, "y": 9 }
+      ],
+      "objects": [
+        { "type": "chest", "x": 8, "y": 6, "contents": "big_key" },
+        { "type": "chest", "x": 3, "y": 2, "contents": "gold:60" },
+        { "type": "pot", "x": 12, "y": 2 },
+        { "type": "pot", "x": 12, "y": 10 }
+      ]
+    },
+    {
+      "id": "crown",
+      "name": "FROST CROWN",
+      "at": [2, 0],
+      "tiles": [
+        "################",
+        "#..............#",
+        "#..............#",
+        "#...#......#...#",
+        "#..............#",
+        "#..............#",
+        "#..............#",
+        "#..............#",
+        "#..............#",
+        "#...#......#...#",
+        "#..............#",
+        "#..............#",
+        "################"
+      ],
+      "doors": [
+        { "side": "w", "to": "pool", "lock": "shutter" }
+      ],
+      "enemies": [
+        { "kind": "wraith", "x": 4, "y": 6 },
+        { "kind": "wolf", "x": 12, "y": 6 }
+      ],
+      "objects": [
+        { "type": "big_chest", "x": 8, "y": 5 },
+        { "type": "chest", "x": 13, "y": 10, "contents": "elixirs:2" },
+        { "type": "tablet", "x": 8, "y": 9, "text": "Worn by the ice-queens of old: a ward against the cold." }
+      ]
+    }
+  ]
+}

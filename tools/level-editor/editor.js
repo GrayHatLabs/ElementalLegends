@@ -18,14 +18,16 @@ const BRUSHES = [
 ];
 const TILE_NAMES = { '.': 'floor', '#': 'wall', '~': 'water', 'i': 'ice', 'c': 'cracked wall', 'o': 'pressure plate', 'D': 'decoration' };
 const THEMES = ['Greenwood', 'Old crypt', 'Mirefen', 'Emberpeak', 'Overgrown shrine', 'Underground crypt',
-  'Ruined castle', 'Dragon fortress', 'Forgotten sanctuary', 'Dark tower', 'Village shop', 'Cave'];
-const KINDS = ['slime', 'bat', 'skeleton', 'imp', 'ghost', 'golem', 'zombie', 'generator'];
+  'Ruined castle', 'Dragon fortress', 'Forgotten sanctuary', 'Dark tower', 'Village shop', 'Cave',
+  'Frostmarch', 'Rimewater cavern'];
+const KINDS = ['slime', 'bat', 'skeleton', 'imp', 'ghost', 'golem', 'zombie', 'generator', 'wolf', 'yeti', 'wraith', 'beetle'];
 const ELEMENTS = ['fire', 'ice', 'storm', 'earth', 'neutral'];
 const SHRINE_ELEMENTS = ['fire', 'ice', 'storm', 'earth'];
 // The kind's usual element and base HP (game.rs make_enemy; HP grows with the region).
 const USUAL = {
   slime: ['region', 3], bat: ['storm', 2], skeleton: ['neutral', 4], imp: ['fire', 3],
   ghost: ['ice', 3], golem: ['earth', 9], zombie: ['neutral', 10], generator: ['neutral', 8],
+  wolf: ['ice', 5], yeti: ['ice', 14], wraith: ['ice', 6], beetle: ['ice', 6],
 };
 const OBJ_TYPES = ['torch', 'block', 'lever', 'chest', 'shrine'];
 const CONTENT_SIMPLE = ['key', 'elixir', 'heart', 'mana', 'potion', 'page'];

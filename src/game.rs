@@ -33,6 +33,7 @@ mod quest;
 mod shop;
 mod status;
 mod village;
+mod frost;
 
 use bosses::Boss;
 use dungeon::Dungeon;
@@ -309,6 +310,12 @@ enum EK {
     Phoenix,
     PhoenixEgg,
     Doppel,
+    // The Frostmarch (see frost.rs).
+    Wolf,
+    Yeti,
+    Wraith,
+    Beetle,
+    Wyrm,
 }
 const POOLS: [&[EK]; 4] = [
     &[EK::Slime, EK::Slime, EK::Bat, EK::Skeleton],
@@ -489,7 +496,7 @@ pub struct SaveData {
     time: u64,
     heart_price: i32,
     /// Per-dungeon puzzle progress bit flags (see dungeon::D_*).
-    dprog: [u8; 15],
+    dprog: [u8; 16],
     /// Mana potions carried.
     potions: i32,
     /// Overworld encounters discovered / finished (bit per world::MINI_* id).
@@ -539,7 +546,7 @@ impl SaveData {
             room: START_Y * WW + START_X,
             time: 0,
             heart_price: 150,
-            dprog: [0; 15],
+            dprog: [0; 16],
             potions: 1,
             mini_seen: 0,
             mini_done: 0,
@@ -620,7 +627,7 @@ impl SaveData {
                 "pages" => s.pages = num() as u32 & 0x1f,
                 "blink" => s.blink = num() as i32 == 1,
                 "relics" => s.relics = num() as u8 & 0x1f,
-                "charms" => s.charms = num() as u8 & 7,
+                "charms" => s.charms = num() as u8 & 0xf,
                 "rations" => s.rations = (num() as i32).clamp(0, bag::MAX_RATIONS),
                 k if k.starts_with("keep") => {
                     if let Ok(n) = k[4..].parse::<usize>() {
@@ -911,6 +918,7 @@ impl Game {
                 4 => Song::Fortress,
                 5 => Song::Sanctuary,
                 6 => Song::Tower,
+                frost::FROST_N => Song::Frost,
                 _ => Song::Dungeon,
             };
         }
@@ -919,6 +927,7 @@ impl Game {
             return Song::Village;
         }
         match r.theme {
+            THEME_FROST => Song::Frost,
             1 => Song::Crypt,
             2 => Song::Swamp,
             3 => Song::Volcano,
@@ -1383,18 +1392,23 @@ impl Game {
             EK::Treant => (50.0, 0.3, 22.0, 26.0, 4),
             EK::Zombie => (10.0, 0.35, 10.0, 13.0, 3),
             EK::GraveLord => (70.0, 0.45, 16.0, 22.0, 4),
+            k if frost::is_frost_kind(k) => {
+                let (hp, spd, w, h, touch, _) = frost::frost_stats(k).unwrap();
+                (hp, spd, w, h, touch)
+            }
             k => {
                 let (hp, spd, w, h, touch, _) = encounters::enc_stats(k).unwrap();
                 (hp, spd, w, h, touch)
             }
         };
-        let th = theme.min(3);
+        let th = frost::tier(theme);
         let per = match k {
             EK::Golem => 2.0,
             EK::Generator => 3.0,
             EK::Dryad | EK::Treant | EK::GraveLord => 8.0,
             EK::Zombie => 2.0,
-            EK::HoardDragon => 0.0,
+            EK::HoardDragon | EK::Wyrm => 0.0,
+            EK::Yeti => 3.0,
             k if encounters::is_encounter_kind(k) => if matches!(k, EK::Pixie | EK::PhoenixEgg | EK::KnightBody) { 0.0 } else { 6.0 },
             _ => 1.0,
         };
@@ -1408,12 +1422,15 @@ impl Game {
             EK::Imp => Elem::Fire,
             EK::Ghost => Elem::Ice,
             EK::Golem | EK::Treant => Elem::Earth,
+            k if frost::is_frost_kind(k) => frost::frost_stats(k).unwrap().5,
             k => encounters::enc_stats(k).unwrap().5,
         };
         let rate = match k {
             EK::Imp => 110 - th as i32 * 10,
             EK::Skeleton => 150,
             EK::Generator => (170 - th as i32 * 25).max(90),
+            EK::Yeti => 170,
+            EK::Wraith => 150,
             _ => 100,
         };
         let id = self.next_id();
@@ -1458,12 +1475,13 @@ impl Game {
             return;
         }
         // Wilderness areas are four screens big and hold proportionally bigger hordes.
-        let per_cell = 2 + th as i32 + self.rng.irange(0, 1) - gate as i32;
+        let tier = frost::tier(th);
+        let per_cell = 2 + tier as i32 + self.rng.irange(0, 1) - gate as i32;
         let n = if cells > 1 { per_cell * cells * 3 / 4 } else { per_cell };
         self.spawn_pack(n, th, special);
         let generators = if cells > 1 { 2 } else { 1 };
         for _ in 0..generators {
-            if self.rng.f() < 0.3 + th as f32 * 0.1 {
+            if self.rng.f() < 0.3 + tier as f32 * 0.1 {
                 if let Some((x, y)) = self.free_spot(90.0, special) {
                     let mut g = self.make_enemy(EK::Generator, x, y, th);
                     g.spawn = 0;
@@ -1475,7 +1493,7 @@ impl Game {
     fn spawn_pack(&mut self, n: i32, th: usize, special: bool) {
         for _ in 0..n {
             if let Some((x, y)) = self.free_spot(80.0, special) {
-                let k = self.rng.pick(POOLS[th.min(3)]);
+                let k = self.rng.pick(frost::pool(th));
                 let e = self.make_enemy(k, x, y, th);
                 self.enemies.push(e);
             }
@@ -2319,6 +2337,10 @@ mod tests {
         s.pages = 0b10110;
         s.blink = true;
         s.relics = 0b101;
+        // Frostmarch: the Frost Ward charm (bit 8), the Frost Wyrm (mini 20), the side dungeon's keep.
+        s.charms = 0b1100;
+        s.mini_done |= 1 << 20;
+        s.keeps.insert(15, ["c2.0", "done", "key:1"].iter().map(|t| t.to_string()).collect());
         s.keeps.insert(2, ["c3.1", "d4.0", "f:drain", "key:2", "map"].iter().map(|t| t.to_string()).collect());
         let back = SaveData::from_text(&s.to_text()).expect("parse");
         assert_eq!(back, s);
@@ -2341,7 +2363,7 @@ mod tests {
         let s = SaveData::from_text(old).expect("parse");
         assert_eq!(s.gold, 77);
         assert!(s.cleared[1]);
-        assert_eq!(s.dprog, [0; 15]);
+        assert_eq!(s.dprog, [0; 16]);
         // Saves from before the overworld encounters: nothing discovered or finished yet.
         assert_eq!((s.mini_seen, s.mini_done, s.hoard_left, s.zombies, s.antidotes), (0, 0, -1, 0, 0));
     }

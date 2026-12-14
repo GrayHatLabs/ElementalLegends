@@ -28,6 +28,11 @@ pub enum Mob {
     Golem,
     Zombie,
     Generator,
+    // Frostmarch beasts (for the Rimewater Cavern).
+    Wolf,
+    Yeti,
+    Wraith,
+    Beetle,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -145,7 +150,8 @@ impl Levels {
                         for p in crate::keepdef::check_solvable(&k) {
                             eprintln!("levels: {file} ({from}): {p}");
                         }
-                        if stem != format!("lair_{}", k.number) {
+                        // Lairs are lair_<n>.json; side dungeons (the Rimewater Cavern) side_<n>.json.
+                        if stem != format!("lair_{}", k.number) && stem != format!("side_{}", k.number) {
                             eprintln!("levels: {file} ({from}): number says lair_{}.json, ignoring the file", k.number);
                             return;
                         }
@@ -196,6 +202,10 @@ fn mob(s: &str) -> Option<Mob> {
         "golem" => Mob::Golem,
         "zombie" => Mob::Zombie,
         "generator" => Mob::Generator,
+        "wolf" => Mob::Wolf,
+        "yeti" => Mob::Yeti,
+        "wraith" => Mob::Wraith,
+        "beetle" => Mob::Beetle,
         _ => return None,
     })
 }

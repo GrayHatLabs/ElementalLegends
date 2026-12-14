@@ -44,7 +44,7 @@ fn cave_def(k: usize) -> (bool, Puz, usize, Reward) {
     }
 }
 pub(super) fn is_cave(n: usize) -> bool {
-    n > LAIRS
+    n > LAIRS && n <= LAIRS + CAVES
 }
 pub(super) fn cave_name(n: usize) -> &'static str {
     ["MOSSY HOLLOW", "WHISPERING GROTTO", "BONE CAVE", "ROOTED DEN", "FROSTED CAVERN", "SUNKEN BURROW", "ECHOING DEEP", "EMBER VAULT"]
@@ -188,6 +188,10 @@ impl Game {
     }
     /// Cave k (1-based) has had its treasure taken.
     pub(super) fn cave_cleared(&self, k: usize) -> bool {
+        if k == FROST_CAVE {
+            // The Rimewater Cavern (a side dungeon) counts once its great chest is open.
+            return self.s.keeps.get(&super::frost::FROST_N).map_or(false, |s| s.contains("done"));
+        }
         self.s.dprog.get(LAIRS + k).map_or(false, |p| p & C_LOOTED != 0)
     }
 
