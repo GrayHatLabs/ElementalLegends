@@ -183,6 +183,17 @@ impl Game {
     pub fn debug_mode(&self) -> Mode {
         self.mode
     }
+    /// The painted card on screen, if any (its painting name).
+    pub fn debug_card(&self) -> Option<String> {
+        self.card.as_ref().map(|c| c.key.clone())
+    }
+    /// Current prologue/ending still.
+    pub fn debug_slide(&self) -> usize {
+        self.slide
+    }
+    pub fn debug_has_painting(&self, name: &str) -> bool {
+        self.art.painting(name).is_some()
+    }
     pub fn debug_new_world(&mut self, el: usize) {
         self.s = SaveData::fresh();
         self.s.el = el;

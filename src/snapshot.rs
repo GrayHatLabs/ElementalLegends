@@ -203,6 +203,23 @@ pub fn run(dir: Option<&str>) -> i32 {
     t.tap(Btn::Start); // Fire
     t.frames(60);
     t.shot("03_intro");
+    if t.g.debug_has_painting("prologue1") {
+        // The painted prologue: A finishes the line, A again turns the page, START skips it all.
+        t.check(t.g.debug_mode() == Mode::Intro && t.g.debug_slide() == 0, "prologue: the painted story opens on its first still");
+        t.tap(Btn::Fire);
+        t.tap(Btn::Fire);
+        t.frames(30);
+        t.check(t.g.debug_mode() == Mode::Intro && t.g.debug_slide() == 1, "prologue: A turns to the next still");
+        t.frames(60);
+        t.shot("03b_prologue_2");
+        for (k, name) in [(2, "03c_prologue_3"), (3, "03d_prologue_4")] {
+            t.tap(Btn::Fire);
+            t.tap(Btn::Fire);
+            t.frames(80);
+            t.check(t.g.debug_slide() == k, &format!("prologue: still {} follows", k + 1));
+            t.shot(name);
+        }
+    }
     t.tap(Btn::Start);
     t.frames(2);
     let (start, shop) = t.g.debug_rooms();
@@ -713,6 +730,14 @@ fn run_dungeon(t: &mut T, n: usize) {
     let intro = t.hold_until(Btn::Mute, 120, |g| g.debug_mode() == Mode::BossIntro);
     t.input.release_all();
     t.check(intro, &format!("dungeon {n}: the descent leads to the boss entrance"));
+    if t.g.debug_has_painting(&format!("boss{n}")) {
+        t.check(t.g.debug_card().as_deref() == Some(format!("boss{n}").as_str()), &format!("dungeon {n}: the painted boss card shows at the foot of the stairs"));
+        t.frames(50);
+        t.shot(&format!("30c_boss_card_{n}"));
+        t.tap(Btn::Start);
+        t.frames(22);
+        t.check(t.g.debug_card().is_none() && t.g.debug_mode() == Mode::BossIntro, &format!("dungeon {n}: START skips the card into the boss entrance"));
+    }
     t.frames(60);
     t.shot(&format!("31_boss_intro_{n}"));
     let play = t.hold_until(Btn::Mute, 150, |g| g.debug_mode() == Mode::Play);
@@ -926,6 +951,23 @@ fn boss_fight(t: &mut T, n: usize) {
     let done = matches!(t.g.debug_mode(), Mode::Reward | Mode::Victory);
     t.check(done && t.g.debug_cleared(n), &format!("boss {n} ({name}) defeat animation leads to the reward"));
     t.shot(&format!("39_reward_{n}"));
+    if t.g.debug_mode() == Mode::Victory && t.g.debug_has_painting("ending1") {
+        // The painted ending, then the results.
+        t.frames(80);
+        t.check(t.g.debug_slide() == 0, "ending: the painted ending starts after the Dark Sorcerer falls");
+        t.shot("40a_ending_1");
+        for (k, name) in [(1, "40b_ending_2"), (2, "40c_ending_3")] {
+            t.tap(Btn::Fire);
+            t.tap(Btn::Fire);
+            t.frames(80);
+            t.check(t.g.debug_slide() == k, &format!("ending: still {} follows", k + 1));
+            t.shot(name);
+        }
+        t.tap(Btn::Start);
+        t.frames(60);
+        t.check(t.g.debug_mode() == Mode::Victory && t.g.debug_slide() >= 3, "ending: START goes on to the results");
+        t.shot("40d_victory_results");
+    }
     if t.g.debug_mode() == Mode::Reward {
         t.frames(70);
         t.tap(Btn::Start);
@@ -2064,6 +2106,10 @@ fn keep_tests(t: &mut T) {
     t.frames(5);
     t.check(t.g.debug_mode() == Mode::Descend, "keep: the boss stairs lead down");
     t.frames(200);
+    if t.g.debug_card().is_some() {
+        t.tap(Btn::Start);
+        t.frames(22);
+    }
     t.g.debug_levels_clear();
 }
 
@@ -2137,7 +2183,17 @@ fn frostmarch(t: &mut T) {
     let (gw, _) = t.g.debug_room_size(gate);
     t.g.debug_play_room(gate, gw - 30.0, gy);
     t.g.debug_kill_enemies();
-    t.hold_until(Btn::Right, 300, |g| frost.contains(&g.debug_room()) && !g.debug_scrolling());
+    t.hold_until(Btn::Right, 300, |g| frost.contains(&g.debug_room()));
+    t.release();
+    if t.g.debug_has_painting("region_frostmarch") {
+        t.check(t.g.debug_card().as_deref() == Some("region_frostmarch"), "frost: the first step into the Frostmarch shows its painted region card");
+        t.frames(50);
+        t.shot("f0a_frost_card");
+        t.tap(Btn::Fire);
+        t.frames(22);
+        t.check(t.g.debug_card().is_none(), "frost: A dismisses the region card");
+    }
+    t.hold_until(Btn::Mute, 120, |g| !g.debug_scrolling());
     t.release();
     t.frames(5);
     let pass = t.g.debug_room();

@@ -22,6 +22,12 @@ cargo test --release world_guide -- --ignored --nocapture
 | Quit (handheld) | Select + Start | |
 | Aim bolts (RG35XX Pro) | Right stick | |
 
+**Story stills.** A new game opens with four painted prologue stills before the monolith
+awakening. A boss card shows at the foot of each lair's stairs, a region card on the first
+step into the Frostmarch, and three painted stills before the results once the Dark Sorcerer
+falls. On a still, A finishes the line, then turns the page; START skips the whole sequence.
+On a card, A or START skips it.
+
 **Bag items**, in order: mana potion, antidote, bomb, elixir, ration. After that come the Vine
 Whip and the Feather Cloak once found. To use one, pick it with Select and press Y.
 

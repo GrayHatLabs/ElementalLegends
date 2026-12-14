@@ -55,6 +55,9 @@ impl Game {
         scr.oy = 0;
         scr.ui();
         scr.unclip();
+        if self.card.is_some() {
+            self.draw_card(scr);
+        }
         if self.flash > 0 {
             scr.blend_screen(0, 0, SW, SH, WHITE, self.flash as f32 / 20.0);
         }
@@ -1397,6 +1400,10 @@ impl Game {
         Some(a.at(self.frame as u32))
     }
     fn draw_intro(&self, scr: &mut Screen) {
+        if self.has_slides(&story::PROLOGUE) {
+            self.draw_slides(scr, &story::PROLOGUE);
+            return;
+        }
         self.draw_stars(scr);
         let mut chars = self.t / 2;
         for (i, l) in INTRO.iter().enumerate() {
@@ -1446,6 +1453,10 @@ impl Game {
         }
     }
     fn draw_victory(&self, scr: &mut Screen) {
+        if self.slide < story::ENDING.len() && self.has_slides(&story::ENDING) {
+            self.draw_slides(scr, &story::ENDING);
+            return;
+        }
         self.draw_stars(scr);
         let secs = self.s.time / 60;
         let hms = format!("{:02}:{:02}:{:02}", secs / 3600, (secs / 60) % 60, secs % 60);

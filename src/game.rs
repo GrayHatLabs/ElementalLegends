@@ -34,6 +34,7 @@ mod shop;
 mod status;
 mod village;
 mod frost;
+mod story;
 
 use bosses::Boss;
 use dungeon::Dungeon;
@@ -717,6 +718,10 @@ pub struct Game {
     /// Fade-in from black after scene changes (frames remaining).
     fade: i32,
     paused: bool,
+    /// Painted title card over everything (boss cards, region cards); pauses the game.
+    card: Option<story::Card>,
+    /// Current still of the prologue or ending.
+    slide: usize,
     /// Pause screen page: 0 items, 1 map.
     pause_view: u8,
     bombs: Vec<bag::Bomb>,
@@ -831,6 +836,8 @@ impl Game {
             shake: 0,
             fade: 0,
             paused: false,
+            card: None,
+            slide: 0,
             pause_view: 0,
             bombs: vec![],
             blink_cd: 0,
@@ -1218,19 +1225,10 @@ impl Game {
                 a.lock().muted = m;
             }
         }
-        match self.mode {
-            Mode::Title => self.update_title(),
-            Mode::Choose => self.update_choose(),
-            Mode::Intro => self.update_intro(),
-            Mode::Awaken => self.update_awaken(),
-            Mode::Play => self.update_play(),
-            Mode::EnterDungeon => self.update_enter_dungeon(),
-            Mode::Descend => self.update_descend(),
-            Mode::BossIntro => self.update_boss_intro(),
-            Mode::Reward => self.update_reward(),
-            Mode::Dying => self.update_dying(),
-            Mode::GameOver => self.update_gameover(),
-            Mode::Victory => self.update_victory(),
+        if self.card.is_some() {
+            self.update_card();
+        } else {
+            self.update_mode();
         }
         if self.flash > 0 {
             self.flash -= 1;
@@ -1245,6 +1243,22 @@ impl Game {
         );
         if world && self.scroll.is_none() && !self.rooms.is_empty() {
             self.follow_cam(false);
+        }
+    }
+    fn update_mode(&mut self) {
+        match self.mode {
+            Mode::Title => self.update_title(),
+            Mode::Choose => self.update_choose(),
+            Mode::Intro => self.update_intro(),
+            Mode::Awaken => self.update_awaken(),
+            Mode::Play => self.update_play(),
+            Mode::EnterDungeon => self.update_enter_dungeon(),
+            Mode::Descend => self.update_descend(),
+            Mode::BossIntro => self.update_boss_intro(),
+            Mode::Reward => self.update_reward(),
+            Mode::Dying => self.update_dying(),
+            Mode::GameOver => self.update_gameover(),
+            Mode::Victory => self.update_victory(),
         }
     }
 
@@ -1300,6 +1314,7 @@ impl Game {
             self.sfx(Sfx::Spell);
             self.mode = Mode::Intro;
             self.t = 0;
+            self.slide = 0;
         }
     }
     fn continue_game(&mut self) {
@@ -1311,6 +1326,13 @@ impl Game {
         self.go_play(r, GATE_X, SPAWN_Y, false);
     }
     fn update_intro(&mut self) {
+        // Painted prologue when its stills exist; otherwise the old text crawl.
+        if self.has_slides(&story::PROLOGUE) {
+            if !self.update_slides(&story::PROLOGUE) {
+                self.begin_awaken();
+            }
+            return;
+        }
         self.t += 1;
         self.update_stars(0.4);
         let total = INTRO.iter().map(|l| l.len()).sum::<usize>() as i32 * 2 + 120;
@@ -1350,6 +1372,10 @@ impl Game {
     }
     fn enter_room(&mut self, spawn: bool) {
         let r = self.room;
+        // First steps into the Frostmarch: its painted region card.
+        if crate::world::in_frostmarch(&self.rooms[r]) && !self.rooms.iter().any(|x| x.visited && crate::world::in_frostmarch(x)) {
+            self.show_card("region_frostmarch", "FROSTMARCH", "LAND OF THE FROST WYRM");
+        }
         self.rooms[r].visited = true;
         self.s.room = r;
         self.gate_warned = false;
@@ -2245,6 +2271,7 @@ impl Game {
         self.s.room = self.gate_room;
         self.save();
         self.t = 0;
+        self.slide = 0;
         self.mode = if n == 6 { Mode::Victory } else { Mode::Reward };
         self.play_song(if n == 6 { Some(Song::Title) } else { None });
         self.sfx(Sfx::Fanfare);
@@ -2290,6 +2317,10 @@ impl Game {
         }
     }
     fn update_victory(&mut self) {
+        // The painted ending first (when its stills exist), then the results.
+        if self.update_slides(&story::ENDING) {
+            return;
+        }
         self.t += 1;
         self.update_stars(1.0);
         if self.t > 240 && (self.p(Btn::Start) || self.p(Btn::Fire)) {

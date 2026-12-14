@@ -572,6 +572,8 @@ impl Game {
             self.sink = 0.0;
             self.pan_y = 0.0;
             self.start_boss(n);
+            // The painted boss card, over the arena until it fades or is skipped.
+            self.show_boss_card(n);
         }
     }
     pub(super) fn draw_descend_overlay(&self, scr: &mut Screen) {

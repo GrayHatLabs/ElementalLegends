@@ -1,7 +1,7 @@
 //! Native-resolution art (screen pixels, drawn unscaled by the world camera),
 //! embedded at build time by `scripts/import_art.py` into `art_gen.rs`.
 //! Anything missing here falls back to the code-drawn sprites in `sprites.rs`.
-use crate::art_gen::{SHEETS, TERRAIN};
+use crate::art_gen::{PAINTINGS, SHEETS, TERRAIN};
 use crate::gfx::Sprite;
 
 pub struct AnimDef {
@@ -23,6 +23,25 @@ pub struct TerrainDef {
     pub wall: Option<&'static [u8]>,
     pub water: Option<&'static [u8]>,
     pub deco: &'static [&'static [u8]],
+}
+
+/// A painted story still (prologue, boss card, ending, region card), stored indexed.
+pub struct PaintDef {
+    pub name: &'static str,
+    pub data: &'static [u8],
+}
+
+/// Decode an indexed painting: u32 w, u32 h, u32 n, n ARGB colours, then w*h u8 indices.
+pub fn decode_paint(b: &[u8]) -> Sprite {
+    let rd = |i: usize| u32::from_le_bytes([b[i], b[i + 1], b[i + 2], b[i + 3]]);
+    let (w, h, n) = (rd(0) as i32, rd(4) as i32, rd(8) as usize);
+    let pal: Vec<u32> = (0..n).map(|i| rd(12 + i * 4)).collect();
+    let base = 12 + n * 4;
+    let mut s = Sprite::new(w, h);
+    for (i, p) in s.px.iter_mut().enumerate() {
+        *p = pal.get(b[base + i] as usize).copied().unwrap_or(0xFF00_0000);
+    }
+    s
 }
 
 /// Decode a blob written by import_art.py: u32 w, u32 h, then w*h ARGB pixels.
@@ -97,6 +116,7 @@ pub struct TerrainArt {
 pub struct Art {
     sheets: Vec<(&'static str, Sheet)>,
     terrain: Vec<(usize, TerrainArt)>,
+    paintings: Vec<(&'static str, Sprite)>,
 }
 
 impl Art {
@@ -126,11 +146,17 @@ impl Art {
                 (t.theme, TerrainArt { wall, water, deco })
             })
             .collect();
-        Art { sheets, terrain }
+        let paintings = PAINTINGS.iter().map(|p| (p.name, decode_paint(p.data))).collect();
+        Art { sheets, terrain, paintings }
     }
 
     pub fn sheet(&self, name: &str) -> Option<&Sheet> {
         self.sheets.iter().find(|s| s.0 == name).map(|s| &s.1)
+    }
+
+    /// A painted story still by name (`prologue1`, `boss3`, `ending2`, `region_frostmarch`...).
+    pub fn painting(&self, name: &str) -> Option<&Sprite> {
+        self.paintings.iter().find(|p| p.0 == name).map(|p| &p.1)
     }
 
     pub fn terrain(&self, theme: usize) -> Option<&TerrainArt> {

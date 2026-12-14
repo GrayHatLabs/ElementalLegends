@@ -208,6 +208,22 @@ frames are code-made.
 
 Fixed in passing: the save loader masked charms to 3 bits, which would have dropped the Frost Ward on load.
 
+## Painted story stills (2026-12-14)
+
+Painted 320x240 stills in the style of the A Link to the Past intro (PixelLab Pro, 226 generations, subscription only).
+Code in `src/game/story.rs`; stills in the art repo's `sheets/paintings/`, imported as lossless indexed blobs (about 1.1 MB in total).
+Every still is optional: when its painting is missing, the old behaviour stays (text crawl, no card, plain victory text).
+
+| Item | Status | Notes |
+|---|---|---|
+| Prologue: 4 stills with typed captions, after the element choice and before the monolith awakening | H S | A finishes the line or turns the page; START skips all of it. The monolith start itself is unchanged |
+| Boss cards: one per lair boss and the Dark Tower, at the foot of the stairs | H S | Name plate with the lair's name; pauses the boss entrance until it fades or A/START skips it |
+| Ending: 3 stills after the Dark Sorcerer falls, then the existing results screen | H S | |
+| Frostmarch region card on the first step into the region | H S | Only while no Frostmarch area has been visited |
+| Desktop and handheld builds | Built | Handheld zip 1.5 -> 1.9 MB. **Not desktop-played, not run on hardware** |
+
+The stills are detailed, painterly pixel art: richer than ALttP's real intro. One retake (an ending still where the ice rune came out as an "R").
+
 ## Known issues / next steps
 
 - **Save bug (found 2026-12-13, not fixed):** `SaveData::from_text` reads only the first 7 `dprog` values, so cave progress (dprog 7-14) is lost on load.
