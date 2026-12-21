@@ -2234,6 +2234,7 @@ fn frostmarch(t: &mut T) {
         threw |= mobs.iter().any(|m| m.id == yeti && m.mode == 1);
         shots = shots.max(t.g.debug_enemy_bullets());
     }
+    t.shot("f2b_frost_monsters_close");
     t.check(lunged, "frost: the snow wolf crouches and lunges");
     t.check(threw && shots > 0, "frost: the yeti hurls snowballs (and the wraith casts ice shards)");
     t.check(t.g.debug_mobs().iter().any(|m| m.id == wraith), "frost: the frost wraith keeps its distance");

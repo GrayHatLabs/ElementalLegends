@@ -206,6 +206,12 @@ Art: 47 PixelLab generations (subscription only). Weaker pieces: the frost wrait
 snow; the cavern wall reads as a raised plate, not a tall wall; snow ripples repeat per tile; the wyrm's burrow
 frames are code-made.
 
+Round 6 art fixes (2026-12-21, 5 generations): the wraith is redrawn dark on light (midnight-blue cloak, pale mask,
+ice crown, swinging ice lantern) and is no longer see-through. Cavern walls get a shaded vertical face and a cast
+shadow on every open south side, so they stand up. The snow floor is mirrored per cell with soft drifts and glints,
+so its ripples no longer line up. The wyrm's dive uses real dive frames (head in, body arcing under) with a snow ridge;
+the code mound stays as the "under" frame. All four are H S; not hand-played.
+
 Fixed in passing: the save loader masked charms to 3 bits, which would have dropped the Frost Ward on load.
 
 ## Painted story stills (2026-12-14)

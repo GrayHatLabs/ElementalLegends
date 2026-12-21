@@ -1211,6 +1211,135 @@ pub fn render(r: &mut Room, th: &Theme) {
 /// Screen pixels per tile in native art.
 pub const HD_TS: i32 = 24;
 
+
+/// A copy of a sprite mirrored left-right and/or top-bottom.
+fn flip_spr(s: &Sprite, h: bool, v: bool) -> Sprite {
+    let mut out = Sprite::new(s.w, s.h);
+    for y in 0..s.h {
+        for x in 0..s.w {
+            let (sx, sy) = (if h { s.w - 1 - x } else { x }, if v { s.h - 1 - y } else { y });
+            out.px[(y * s.w + x) as usize] = s.px[(sy * s.w + sx) as usize];
+        }
+    }
+    out
+}
+
+/// Soft wind-blown drifts over open snow: a few large brighter patches with a bluish lee shadow,
+/// and scattered glints, so a big snowfield doesn't read as one repeated tile.
+fn snow_drifts(img: &mut Sprite, r: &Room, open: &dyn Fn(i32, i32) -> bool) {
+    let mut fr = Mul(r.seed ^ 0x5_0ed1);
+    let n = 3 + (img.w * img.h / 40_000) as usize;
+    let drifts: Vec<(f32, f32, f32, f32)> = (0..n)
+        .map(|_| {
+            let (x, y) = (fr.f() as f32 * img.w as f32, fr.f() as f32 * img.h as f32);
+            let rx = 28.0 + fr.f() as f32 * 44.0;
+            (x, y, rx, rx * (0.35 + fr.f() as f32 * 0.25))
+        })
+        .collect();
+    let shade = rgb(0x8090c8);
+    for y in 0..img.h {
+        for x in 0..img.w {
+            if !open(x / HD_TS, y / HD_TS) {
+                continue;
+            }
+            let i = (y * img.w + x) as usize;
+            let p = img.px[i];
+            if p == 0 {
+                continue;
+            }
+            let (mut lift, mut lee) = (0.0f32, 0.0f32);
+            for &(cx, cy, rx, ry) in &drifts {
+                let (dx, dy) = ((x as f32 - cx) / rx, (y as f32 - cy) / ry);
+                let d = dx * dx + dy * dy;
+                if d < 1.0 {
+                    lift = lift.max((1.0 - d) * 0.22);
+                }
+                // The lee: a thin crescent just below the drift.
+                let dl = dx * dx + ((y as f32 - cy - ry * 0.9) / (ry * 0.35)).powi(2);
+                if dl < 1.0 && d >= 0.85 {
+                    lee = lee.max((1.0 - dl) * 0.18);
+                }
+            }
+            let mut c = p;
+            if lift > 0.0 {
+                c = mix(c, WHITE, lift);
+            }
+            if lee > 0.0 {
+                c = mix(c, shade, lee);
+            }
+            img.px[i] = c;
+        }
+    }
+    // Glints: single bright pixels, a few per screen.
+    for _ in 0..(img.w * img.h / 900) {
+        let (x, y) = ((fr.f() * img.w as f64) as i32, (fr.f() * img.h as f64) as i32);
+        if open(x / HD_TS, y / HD_TS) {
+            img.fill(x, y, 1, 1, WHITE);
+        }
+    }
+}
+
+/// Ice walls seen from above only show their top, so they read as flat slabs. Give every wall
+/// whose south side is open a shaded vertical face (frost streaks, dark foot, a cast shadow),
+/// in the colours of the wall tile, so the cavern walls stand up like tall walls.
+fn ice_wall_faces(img: &mut Sprite, wall: &[Sprite], solid: &dyn Fn(i32, i32) -> bool, wallish: &dyn Fn(i32, i32) -> bool, cols: i32, rows: i32) {
+    const FACE: i32 = 10;
+    let avg = {
+        let f = &wall[15];
+        let (mut sr, mut sg, mut sb, mut n) = (0u32, 0u32, 0u32, 0u32);
+        for &p in f.px.iter().filter(|&&p| p != 0) {
+            sr += (p >> 16) & 255;
+            sg += (p >> 8) & 255;
+            sb += p & 255;
+            n += 1;
+        }
+        let n = n.max(1);
+        rgb(((sr / n) << 16) | ((sg / n) << 8) | (sb / n))
+    };
+    let top = mix(avg, rgb(0x203060), 0.35);
+    let foot = mix(avg, rgb(0x0c1430), 0.7);
+    let streak = mix(avg, WHITE, 0.25);
+    let edge = mix(avg, WHITE, 0.45);
+    for rr in 0..rows - 1 {
+        for c in 0..cols {
+            if !solid(c, rr) || wallish(c, rr + 1) {
+                continue;
+            }
+            let run = |cc: i32| cc >= 0 && cc < cols && wallish(cc, rr) && !wallish(cc, rr + 1);
+            let x0 = c * HD_TS + if run(c - 1) { 0 } else { 3 };
+            let x1 = (c + 1) * HD_TS - if run(c + 1) { 0 } else { 3 };
+            let y0 = (rr + 1) * HD_TS - 2;
+            for y in y0..y0 + FACE {
+                let k = (y - y0) as f32 / (FACE - 1) as f32;
+                for x in x0..x1 {
+                    let mut col = mix(top, foot, k * k);
+                    let h = (x as u32).wrapping_mul(0x2c1b_3c6d) ^ (rr as u32).wrapping_mul(0x297a_2d39);
+                    if (h >> 7) % 5 == 0 && k < 0.8 {
+                        col = mix(col, streak, 0.6 * (1.0 - k));
+                    }
+                    if y == y0 {
+                        col = edge;
+                    }
+                    img.fill(x, y, 1, 1, col);
+                }
+            }
+            // Cast shadow on the floor under the face.
+            for (dy, a) in [(0, 0.35f32), (1, 0.22), (2, 0.1)] {
+                let y = y0 + FACE + dy;
+                if y >= img.h {
+                    continue;
+                }
+                for x in x0..x1 {
+                    let i = (y * img.w + x) as usize;
+                    if img.px[i] != 0 {
+                        img.px[i] = mix(img.px[i], BLACK, a);
+                    }
+                }
+            }
+        }
+    }
+}
+
 /// Native-resolution room image built on a dual grid: each display tile sits on a cell
 /// corner and is picked from the four cells around it (corner tileset), so floor, wall and
 /// water edges blend smoothly. Special tiles (locks, seals, stairs, plates, ice, cracks)
@@ -1228,6 +1357,15 @@ fn render_hd(r: &Room, th: &Theme, wall: &[Sprite]) -> Sprite {
     let wallish = |v: u8| matches!(v, T_WALL | T_CRACK | T_LOCK);
     let wet = |v: u8| matches!(v, T_WATER | T_ICE);
     let half = HD_TS / 2;
+    let snowy = th.name == "FROSTMARCH";
+    let icy = th.name == "RIMEWATER CAVERN";
+    // Snow: the plain floor tile is mirrored per cell (four ways) so its ripples don't line up in a grid.
+    let floor_vars: Vec<Sprite> = if snowy {
+        let f = &wall[0];
+        vec![f.clone(), flip_spr(f, true, false), flip_spr(f, false, true), flip_spr(f, true, true)]
+    } else {
+        vec![wall[0].clone()]
+    };
     for j in 0..=rows {
         for i in 0..=cols {
             let cs = [t(i - 1, j - 1), t(i, j - 1), t(i - 1, j), t(i, j)]; // NW, NE, SW, SE
@@ -1236,10 +1374,19 @@ fn render_hd(r: &Room, th: &Theme, wall: &[Sprite]) -> Sprite {
             let tile = match (&th.hd_water, wb) {
                 (_, w) if w != 0 => &wall[w],
                 (Some(water), _) if cs.iter().any(|&v| wet(v)) => &water[bits(&|v| !wet(v))],
-                _ => &wall[0],
+                _ => {
+                    let h = (i as u32).wrapping_mul(0x9e37_79b1) ^ (j as u32).wrapping_mul(0x85eb_ca77) ^ r.seed;
+                    &floor_vars[((h ^ (h >> 16)) as usize) % floor_vars.len()]
+                }
             };
             img.draw(tile, i * HD_TS - half, j * HD_TS - half);
         }
+    }
+    if snowy {
+        snow_drifts(&mut img, r, &|c, rr| t(c, rr) == T_FLOOR);
+    }
+    if icy {
+        ice_wall_faces(&mut img, wall, &|c, rr| t(c, rr) == T_WALL, &|c, rr| wallish(t(c, rr)), cols, rows);
     }
     // Break up the repeated floor tile with small deterministic details in its own colours:
     // grass tufts outdoors in Greenwood, pebbles and cracks everywhere else.
